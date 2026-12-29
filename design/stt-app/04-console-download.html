@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focus console — download state — Parakeet STT</title>
+<style>
+  :root {
+    --bg: #101418;
+    --surface: #1a2026;
+    --surface-2: #222a32;
+    --text: #e8edf2;
+    --text-dim: #9fb0c0;
+    --accent: #4cc38a;
+    --accent-ink: #06281a;
+    --rec: #ff5d5d;
+    --border: #2e3944;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    width: 390px; height: 844px; overflow: hidden;
+    display: flex; flex-direction: column;
+    padding: 20px 20px 28px; gap: 14px;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.2px; }
+  .model-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 12px;
+    font-size: 12px; color: var(--text-dim);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) {
+    .dot { animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  }
+
+  /* Download card — same surface/border language as the console */
+  .dl {
+    padding: 20px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  }
+  .dl h2 {
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--text-dim); margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .model-name { font-size: 17px; font-weight: 600; }
+  .model-sub { font-size: 13px; color: var(--text-dim); margin-top: 3px; }
+  .progress-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .pct {
+    font-size: 30px; font-weight: 700; color: var(--accent);
+    font-variant-numeric: tabular-nums; min-width: 66px;
+  }
+  .bar {
+    flex: 1; height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden;
+  }
+  .bar span {
+    display: block; height: 100%; width: 63%;
+    background: var(--accent); border-radius: 999px;
+  }
+  .meta {
+    font-size: 14px; font-weight: 600; margin-top: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .wifi {
+    font-size: 12.5px; color: var(--text-dim); margin-top: 8px; line-height: 1.4;
+  }
+  .dl-actions { display: flex; gap: 12px; margin-top: 16px; }
+  .dl-actions button {
+    flex: 1; min-height: 48px; border-radius: 12px; font-size: 15px; font-weight: 600;
+    font-family: inherit; cursor: pointer;
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+  }
+  .dl-actions button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .dl-actions button[aria-disabled="true"] {
+    color: var(--text-dim); cursor: not-allowed;
+  }
+  .dl-hint { font-size: 12px; color: var(--text-dim); margin-top: 8px; }
+
+  /* Gated record action */
+  .cta { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+  .record {
+    min-height: 52px; border-radius: 14px; cursor: not-allowed;
+    background: var(--surface-2); color: var(--text-dim);
+    border: 1px solid var(--border);
+    font-size: 16px; font-weight: 700; font-family: inherit;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .record .mic { width: 12px; height: 12px; border-radius: 50%; background: var(--text-dim); }
+  .record:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .reason { font-size: 13px; color: var(--text-dim); line-height: 1.45; }
+  .reason strong { color: var(--text); }
+  .privacy {
+    display: flex; align-items: flex-start; gap: 8px;
+    font-size: 13px; color: var(--accent); font-weight: 600; line-height: 1.4;
+  }
+  .privacy .check {
+    flex: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-ink);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; margin-top: 1px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Parakeet STT</h1>
+    <span class="model-chip"><span class="dot" aria-hidden="true"></span>Downloading model</span>
+  </header>
+
+  <main class="dl" aria-labelledby="dl-title">
+    <h2 id="dl-title">Model download</h2>
+    <p class="model-name">Parakeet TDT 0.6B v3 · int8</p>
+    <p class="model-sub">25 European languages · one-time 640 MB download</p>
+    <div class="progress-row">
+      <p class="pct" aria-hidden="true">63%</p>
+      <div class="bar" role="progressbar" aria-label="Model download progress"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="63">
+        <span></span>
+      </div>
+    </div>
+    <p class="meta">402 MB of 640 MB · ~80 s left</p>
+    <p class="wifi">Wi-Fi recommended — this is a one-time 640 MB download. It continues in the background if you leave this screen.</p>
+    <div class="dl-actions">
+      <button type="button">Pause download</button>
+      <button type="button" aria-disabled="true">Resume</button>
+    </div>
+    <p class="dl-hint">Resume unlocks when the download is paused.</p>
+  </main>
+
+  <section class="cta" aria-label="Start recording">
+    <button type="button" class="record" aria-disabled="true" aria-describedby="record-reason">
+      <span class="mic" aria-hidden="true"></span>Start recording
+    </button>
+    <p class="reason" id="record-reason">
+      <strong>Recording is unavailable right now:</strong> the model download is at 63%
+      and microphone access hasn't been granted yet. The download keeps running — you
+      can lock the screen meanwhile.
+    </p>
+    <p class="privacy">
+      <span class="check" aria-hidden="true">✓</span>
+      Runs 100% offline after download — audio never leaves your device.
+    </p>
+  </section>
+</body>
+</html>

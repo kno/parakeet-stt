@@ -23,6 +23,20 @@
       "tradeoff": "Immersive dark stage with an animated waveform and a live session-summary card feels like a studio instrument; denser controls trade away the single-glance focus of the console.",
       "width": 390,
       "height": 844
+    },
+    {
+      "file": "04-console-download.html",
+      "title": "Focus console — download state",
+      "tradeoff": "Same-screen comparison: direction 02's model-download state rendered in direction 01's dark focus-console language, so 01 and 02 can be judged on an identical screen. Keeps 01's minimal chrome — progress stays the hero, but the setup guidance 02 provides (step checklist, queued steps) is thinner here.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "05-flow-recording.html",
+      "title": "Guided flow — recording state",
+      "tradeoff": "Same-screen comparison: direction 01's recording/live-transcription state rendered in direction 02's light guided-flow language, so 01 and 02 can be judged on an identical screen. Keeps 02's step indicator and card/chip style — setup context persists during recording, at the cost of 01's single-glance transcript focus.",
+      "width": 390,
+      "height": 844
     }
   ]
 }
