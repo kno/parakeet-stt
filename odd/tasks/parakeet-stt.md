@@ -18,7 +18,7 @@ Governing standards: `AGENTS.md` (read first by every agent).
 - **T3** (S1, S2): Data layer: Hugging Face model downloader via WorkManager with resume, SHA-256 verification, versioned activation manifest, state machine Missing→Downloading→Verifying→Active — route: gentle-ai-worker — commit: `346a0aa`; assessment reviewDue false (under budget); digests pinned from HF API (L4 revision b8f49bcc…), tokens.txt provenance-verified.
 - **T4** (S1, S2): Data layer: sherpa-onnx TranscriptionEngine adapter (offline decode + simulated streaming), 16 kHz mono PCM contract — route: gentle-ai-worker — commit: pending.
 - **T5** (S1): Minimal spike UI: record → download model if needed → transcribe → show text, with timing/RAM instrumentation — route: gentle-ai-worker — commit: `bf46956`; assessment reviewDue false (under budget); all forwarded design changes incorporated (Copy compact, no setup steps on recording, History screen, file-import entry on setup+recording per L13).
-- **T6** (S1, S2): On-device validation on a real ARM64 device: RTF, memory, both modes, no-network inference — route: parent + user device — commit: n/a.
+- **T6** (S1, S2): On-device validation on a real ARM64 device: RTF, memory, both modes, no-network inference — route: parent + user device — commit: n/a — **PASSED** (L16-L17): download+verify+activation ~1 min/672 MB; mic RTF 0.06 (RSS +114.6 MB); file RTF 0.053 (RSS +2.9 MB); correct Spanish transcripts; featureDim=80 validated.
 
 ## Log
 
