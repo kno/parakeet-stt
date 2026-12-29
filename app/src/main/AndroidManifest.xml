@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      Scaffold manifest (task T1): no permissions yet — RECORD_AUDIO is added
+      with the recording feature in T3+ (AGENTS.md §6 requires a runtime
+      request with rationale). allowBackup is false per AGENTS.md §7:
+      recordings and the downloaded model must not leave the device via
+      auto-backup without an explicit product-owner decision.
+    -->
+    <application
+        android:name=".SttApplication"
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

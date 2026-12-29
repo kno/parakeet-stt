@@ -1,0 +1,74 @@
+# Version catalog — single source of truth for dependency and plugin versions.
+# Justification for each dependency family: see task T1 handoff report.
+
+[versions]
+# Build tooling
+agp = "9.5.3" # Android Gradle Plugin (latest stable)
+kotlin = "2.4.21" # Kotlin language + Gradle plugin. NOT latest (2.5.0): Hilt 2.61's
+# processor reads Kotlin metadata only up to 2.4.0, and Kotlin 2.5.0 emits 2.5.0.
+# Revisit when a Hilt release supports Kotlin 2.5 metadata.
+ksp = "2.3.16" # Kotlin Symbol Processing (KSP2 standalone versioning; requires KGP >= 2.2.10)
+hilt = "2.61" # Dependency injection (AGENTS.md §2: Hilt by default)
+
+# SDK levels (AGENTS.md §1: minSdk 26; targetSdk = current stable; platform android-36 installed)
+compileSdk = "36"
+minSdk = "26"
+targetSdk = "36"
+
+# Libraries
+# NOTE: androidx versions are pinned to the newest generation whose AAR metadata
+# declares minCompileSdk <= 36 (the newest platform installed in this environment).
+# The 2026.11+/1.12+/1.19+/2.11+ generations require compileSdk 37/37.1 and fail
+# AGP 9's dependency check against android-36; verified via aar-metadata.properties.
+androidxCoreKtx = "1.18.0" # core 1.18.0: minCompileSdk=36; matches activity-compose 1.13.1's own floor
+androidxLifecycle = "2.10.0" # 2.11.x pulls lifecycle-runtime-compose 2.11 (minCompileSdk=37)
+androidxActivityCompose = "1.13.1" # minCompileSdk=36; floors: core-ktx 1.18.0, lifecycle 2.9.4 — compatible
+composeBom = "2026.06.01" # manages compose 1.11.4 + material3 1.4.0 (both minCompileSdk=35)
+coroutines = "1.11.0"
+
+# Test tooling (AGENTS.md §4)
+junit = "4.13.2"
+truth = "1.4.5"
+mockk = "1.14.13"
+turbine = "1.2.1"
+
+# sherpa-onnx Android runtime — NOT published on Maven Central (verified:
+# no com.k2-fsa group exists there). Official distribution: the GitHub release
+# AAR (tag v2.0.4). :data fetches the pinned asset at build time into a
+# gitignored cache and verifies its SHA-256 against the digest pinned in
+# data/build.gradle.kts. Static-link variant: onnxruntime is statically linked
+# into libsherpa-onnx-jni.so, so no com.microsoft.onnxruntime dependency is
+# needed (the plain AAR requires it at runtime).
+sherpaOnnx = "2.0.4"
+
+[libraries]
+# AndroidX / Compose (Compose artifacts are BOM-managed)
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCoreKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "androidxLifecycle" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidxActivityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+
+# DI
+hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
+hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
+
+# Coroutines (async data layer, T3/T4)
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+
+# Test tooling
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+truth = { group = "com.google.truth", name = "truth", version.ref = "truth" }
+mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
+turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
