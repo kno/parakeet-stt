@@ -7,12 +7,21 @@
       transcripts never leave the device. Do not add network permissions or
       libraries that would route user content off-device.
 
-      RECORD_AUDIO is added with the recording feature in T5 (AGENTS.md §6
-      requires a runtime request with rationale). allowBackup is false per
+      RECORD_AUDIO is added by task T5 (see below): runtime microphone
+      permission, requested with rationale when recording starts (AGENTS.md
+      §6). allowBackup is false per
       AGENTS.md §7: recordings and the downloaded model must not leave the
       device via auto-backup without an explicit product-owner decision.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+      RECORD_AUDIO (task T5): on-device microphone capture for live
+      transcription. Requested at runtime with a clear rationale; denial
+      degrades gracefully (AGENTS.md §6). Audio is processed entirely on
+      the device and never leaves it (AGENTS.md §7).
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="true" />
 
     <application
         android:name=".SttApplication"

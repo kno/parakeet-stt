@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "02-guided-flow.html",
+  "handoffs": {
+    "02-guided-flow.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-29T07:26:20.556Z",
+      "startedAt": "2026-12-29T07:26:29.139Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/parakeet-stt.md",
+      "note": "T5 spike UI en Compose: dirección elegida 02 Guided flow (+05 grabación); writer implementando."
+    }
+  }
+}

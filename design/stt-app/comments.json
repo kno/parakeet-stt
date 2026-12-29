@@ -68,9 +68,10 @@
       "excerpt": "RECENT TRANSCRIPTS Today 09:12 Reunión de producto — revisamos el roadmap del Q3 y las métricas de adopción… ES · 4:31 Yesterday Weekly sync — the release is on track, we still need sign-off from QA… EN · 12:05 Mon 22 Nota de voz — llamar al proveedor sobre el pedido de servomotores… ES · 0:48",
       "comment": "No es el sitio adecuado cuando se está haciendo una grabación",
       "createdAt": "2026-12-29T07:29:53.208Z",
-      "status": "open",
+      "status": "resolved",
       "sentAt": "2026-12-29T07:29:53.223Z",
-      "resolvedAt": null
+      "resolvedAt": "2026-12-29T07:30:07.511Z",
+      "resolution": "Eliminada la lista 'Recent transcripts' de la pantalla de grabación: la lista de transcripciones pasadas vive ahora en la pantalla de Historial (botón History), no durante la grabación."
     }
   ]
 }
