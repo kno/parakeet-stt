@@ -23,9 +23,19 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
 
+    <!--
+      Task T12 (spec log L25): branded adaptive icon — accent-green
+      background with an off-white microphone + waveform motif
+      (design/stt-app/02-guided-flow.html identity). Pure vector XML;
+      minSdk 26 so the anydpi-v26 adaptive icon always resolves and
+      no PNG densities are needed. roundIcon uses the same adaptive
+      icon under the launcher's round mask.
+    -->
     <application
         android:name=".SttApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
