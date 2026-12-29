@@ -21,11 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -38,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import com.stt.ui.SttColors
 import com.stt.ui.SttShape
 import com.stt.ui.SttType
-import kotlinx.coroutines.delay
 
 /** A white bordered card (`.card`). */
 @Composable
@@ -237,58 +231,6 @@ fun LanguageChip(
     }
 }
 
-/**
- * The compact copy button (canvas comment r4v9fcrq): ~40px tall, 12px
- * label, tight padding — deliberately smaller than the 44px standard
- * controls. Shows the [copiedLabel] feedback after [onCopy] briefly.
- */
-@Composable
-fun CompactCopyButton(
-    label: String,
-    copiedLabel: String,
-    contentDescription: String,
-    enabled: Boolean,
-    onCopy: () -> Unit,
-) {
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(COPY_FEEDBACK_DURATION_MILLIS)
-            copied = false
-        }
-    }
-    Surface(
-        onClick = {
-            onCopy()
-            copied = true
-        },
-        enabled = enabled,
-        shape = SttShape.CopyButton,
-        color = SttColors.Card,
-        border = BorderStroke(1.dp, SttColors.Border),
-        modifier =
-            Modifier
-                .defaultMinSize(minHeight = 40.dp)
-                .semantics { this.contentDescription = contentDescription },
-    ) {
-        Row(
-            Modifier.padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            CopyGlyph(
-                tint = if (enabled) SttColors.Accent else SttColors.DisabledText,
-                fillColor = SttColors.Card,
-            )
-            Text(
-                if (copied) copiedLabel else label,
-                style = SttType.Copy,
-                color = if (enabled) SttColors.Accent else SttColors.DisabledText,
-            )
-        }
-    }
-}
-
 /** The download progress row (`.progress-row`): big % + track bar. */
 @Composable
 fun DownloadProgressRow(
@@ -473,5 +415,3 @@ fun VerticalSpacer(height: Dp) {
 }
 
 private val STEP_INDICATOR_CIRCLE_SIZE = 28.dp
-
-private const val COPY_FEEDBACK_DURATION_MILLIS = 2_000L

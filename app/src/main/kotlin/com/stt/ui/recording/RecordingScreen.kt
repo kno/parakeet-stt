@@ -1,6 +1,5 @@
 package com.stt.ui.recording
 
-import android.content.ClipData
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,12 +19,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -36,7 +32,7 @@ import com.stt.ui.LanguageDisplay
 import com.stt.ui.SttColors
 import com.stt.ui.SttType
 import com.stt.ui.components.CaretGlyph
-import com.stt.ui.components.CompactCopyButton
+import com.stt.ui.components.CopyTextButton
 import com.stt.ui.components.LanguageChip
 import com.stt.ui.components.RecordButton
 import com.stt.ui.components.RecordingDot
@@ -45,7 +41,6 @@ import com.stt.ui.components.SecondaryButton
 import com.stt.ui.components.StopButton
 import com.stt.ui.components.SttCard
 import com.stt.ui.components.VerticalSpacer
-import kotlinx.coroutines.launch
 
 /**
  * Recording / live-transcription screen — the light guided-flow language of
@@ -63,6 +58,11 @@ import kotlinx.coroutines.launch
  * recording — recording begins only on the IDLE Record CTA, and pending
  * shared/picked files route to the batch path without touching the mic
  * (defect 3, [pendingFileEntry]).
+ *
+ * Task T11 (spec log L23): the Copy action moved to the shared
+ * [CopyTextButton] component — platform clipboard write + feedback state
+ * machine — which the history transcript detail overlay reuses; this
+ * screen's behavior is unchanged.
  */
 @Composable
 fun RecordingScreen(
@@ -74,8 +74,6 @@ fun RecordingScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var showLanguagePicker by remember { mutableStateOf(false) }
-    val clipboard = LocalClipboard.current
-    val copyScope = rememberCoroutineScope()
     val filePickerLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(viewModel::onAudioFilePicked)
@@ -124,16 +122,12 @@ fun RecordingScreen(
                     if (state.phase == RecordingPhase.RECORDING) RecordingDot()
                     Text(liveLabel(state.phase), style = SttType.SectionLabel, color = SttColors.TextDim)
                 }
-                CompactCopyButton(
+                CopyTextButton(
+                    text = copyText,
                     label = stringResource(R.string.copy),
                     copiedLabel = stringResource(R.string.copied),
                     contentDescription = stringResource(R.string.copy_a11y),
                     enabled = copyEnabled,
-                    onCopy = {
-                        copyScope.launch {
-                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, copyText)))
-                        }
-                    },
                 )
             }
             VerticalSpacer(height = 12.dp)

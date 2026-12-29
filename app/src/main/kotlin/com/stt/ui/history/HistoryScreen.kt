@@ -25,6 +25,7 @@ import com.stt.ui.LanguageDisplay
 import com.stt.ui.SttColors
 import com.stt.ui.SttShape
 import com.stt.ui.SttType
+import com.stt.ui.components.CopyTextButton
 import com.stt.ui.components.RowDivider
 import com.stt.ui.components.ScreenScaffold
 import com.stt.ui.components.SttCard
@@ -125,6 +126,12 @@ private fun HistoryRow(
  * from the scaffold's single header slot — top-start, identical position to
  * every other screen — and inherits the scaffold's window-inset handling
  * instead of duplicating the chrome.
+ *
+ * Task T11 (spec log L23: "en el histórico, debe aparecer también para
+ * copiar al portapapeles"): the card header row carries the shared
+ * [CopyTextButton] — the same copy-to-clipboard action as the recording
+ * screen — copying the FULL transcript text of this session; disabled while
+ * the transcript is empty.
  */
 @Composable
 fun TranscriptDetailOverlay(
@@ -137,8 +144,22 @@ fun TranscriptDetailOverlay(
         onBackClick = onDismiss,
         backContentDescription = stringResource(R.string.back_a11y),
     ) {
+        val transcriptText = stamped.record.transcript.text
         SttCard {
-            Text(stamped.record.transcript.text, style = SttType.Transcript, color = SttColors.Text)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                CopyTextButton(
+                    text = transcriptText,
+                    label = stringResource(R.string.copy),
+                    copiedLabel = stringResource(R.string.copied),
+                    contentDescription = stringResource(R.string.copy_a11y),
+                    enabled = transcriptText.isNotEmpty(),
+                )
+            }
+            VerticalSpacer(height = 12.dp)
+            Text(transcriptText, style = SttType.Transcript, color = SttColors.Text)
             VerticalSpacer(height = 12.dp)
             Text(
                 stringResource(
