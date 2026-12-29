@@ -20,8 +20,31 @@
       "excerpt": "RECORDING — TRANSCRIBING LIVE …y el informe trimestral de ventas muestra un crecimiento del doce por ciento respecto al anterior, impulsado principalmente por el mercado español",
       "comment": "necesita una opción para copiar el texto al portapapeles",
       "createdAt": "2026-12-29T07:24:37.564Z",
-      "status": "open",
+      "status": "resolved",
       "sentAt": "2026-12-29T07:24:37.584Z",
+      "resolvedAt": "2026-12-29T07:27:11.667Z",
+      "resolution": "Botón Copy añadido en la cabecera de la tarjeta de transcripción en vivo (copia el texto al portapapeles), mismo lenguaje visual claro."
+    },
+    {
+      "id": "dmlsafoe",
+      "file": "05-flow-recording.html",
+      "selector": "body > ol > li:nth-of-type(1)",
+      "excerpt": "✓ Download model",
+      "comment": "toda la parte del setup no es necesaria en esta pantalla",
+      "createdAt": "2026-12-29T07:25:02.928Z",
+      "status": "open",
+      "sentAt": "2026-12-29T07:25:02.943Z",
+      "resolvedAt": null
+    },
+    {
+      "id": "cfkwqk3n",
+      "file": "05-flow-recording.html",
+      "selector": "body",
+      "excerpt": "Recording Live transcription — Parakeet TDT runs fully on this device Settings ✓ Download model ✓ Grant microphone 3 Record RECORDING — TRANSCRIBING LIVE …y el informe trimestral de ventas muestra un crecimiento del doce por ciento respecto al anterior, impulsado principalmente por el mercado españo",
+      "comment": "debería haber una lista de transcripciones pasadas",
+      "createdAt": "2026-12-29T07:25:28.886Z",
+      "status": "open",
+      "sentAt": "2026-12-29T07:25:28.897Z",
       "resolvedAt": null
     }
   ]

@@ -77,6 +77,22 @@
     color: var(--text-dim); margin-bottom: 12px;
     display: flex; align-items: center; gap: 8px;
   }
+  .live-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .copy-btn {
+    flex: none; min-height: 44px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--card); color: var(--accent);
+    font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .copy-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .copy-btn .glyph {
+    width: 12px; height: 14px; border: 2px solid currentColor; border-radius: 3px;
+    position: relative;
+  }
+  .copy-btn .glyph::after {
+    content: ""; position: absolute; left: 3px; top: -5px; width: 12px; height: 14px;
+    border: 2px solid currentColor; border-radius: 3px; background: var(--card);
+  }
   .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec); }
   @media (prefers-reduced-motion: no-preference) {
     .rec-dot { animation: pulse 1.6s ease-in-out infinite; }
@@ -157,7 +173,12 @@
   </ol>
 
   <main class="live" aria-label="Live transcription">
-    <h2><span class="rec-dot" aria-hidden="true"></span>Recording — transcribing live</h2>
+    <div class="live-head">
+      <h2><span class="rec-dot" aria-hidden="true"></span>Recording — transcribing live</h2>
+      <button type="button" class="copy-btn" aria-label="Copy transcript to clipboard">
+        <span class="glyph" aria-hidden="true"></span>Copy
+      </button>
+    </div>
     <p class="transcript">…y el informe trimestral de ventas muestra un crecimiento del doce por ciento respecto al anterior, impulsado principalmente por el mercado español<span class="caret" aria-hidden="true"></span></p>
   </main>
 
