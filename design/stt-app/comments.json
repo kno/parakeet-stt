@@ -44,8 +44,20 @@
       "excerpt": "Recording Live transcription — Parakeet TDT runs fully on this device Settings ✓ Download model ✓ Grant microphone 3 Record RECORDING — TRANSCRIBING LIVE …y el informe trimestral de ventas muestra un crecimiento del doce por ciento respecto al anterior, impulsado principalmente por el mercado españo",
       "comment": "debería haber una lista de transcripciones pasadas",
       "createdAt": "2026-12-29T07:25:28.886Z",
-      "status": "open",
+      "status": "resolved",
       "sentAt": "2026-12-29T07:25:28.897Z",
+      "resolvedAt": "2026-12-29T07:27:55.024Z",
+      "resolution": "Añadida sección 'Recent transcripts' en la pantalla de grabación: lista de transcripciones pasadas (fecha/hora, vista previa truncada, idioma y duración); History abre la vista completa."
+    },
+    {
+      "id": "r4v9fcrq",
+      "file": "05-flow-recording.html",
+      "selector": "body > main > div > button",
+      "excerpt": "Copy",
+      "comment": "el icono se superpone al texto, el botón debe ser más pequeño",
+      "createdAt": "2026-12-29T07:29:14.935Z",
+      "status": "open",
+      "sentAt": "2026-12-29T07:29:14.963Z",
       "resolvedAt": null
     }
   ]
