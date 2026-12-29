@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guided setup — Parakeet STT</title>
+<style>
+  :root {
+    --bg: #f4f7f9;
+    --card: #ffffff;
+    --text: #17222c;
+    --text-dim: #475663;
+    --accent: #0b6e45;
+    --accent-ink: #ffffff;
+    --accent-soft: #e2f1e9;
+    --border: #d6dee6;
+    --track: #e4eaf0;
+    --disabled-bg: #e8edf2;
+    --disabled-text: #5b6a77;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    width: 390px; height: 844px; overflow: hidden;
+    display: flex; flex-direction: column; gap: 14px;
+    padding: 20px 20px 24px;
+  }
+  header h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.2px; }
+  header p { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
+
+  /* Step indicator */
+  .steps {
+    list-style: none; display: flex; gap: 6px;
+  }
+  .steps li {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    position: relative; text-align: center;
+  }
+  .steps .num {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    border: 2px solid var(--border); background: var(--card); color: var(--text-dim);
+    position: relative; z-index: 1;
+  }
+  .steps li.current .num { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .steps li.done .num { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .steps .lbl { font-size: 11.5px; font-weight: 600; color: var(--text-dim); line-height: 1.25; }
+  .steps li.current .lbl { color: var(--text); }
+  .steps li + li::before {
+    content: ""; position: absolute; top: 13px; right: calc(50% + 18px);
+    width: calc(100% - 36px); height: 2px; background: var(--border);
+  }
+  .steps li.done + li::before, .steps li.current::before { background: var(--accent); }
+
+  /* Download card */
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px;
+  }
+  .card h2 { font-size: 16px; font-weight: 700; }
+  .model { font-size: 13px; color: var(--text-dim); margin-top: 3px; }
+  .progress-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .pct {
+    font-size: 26px; font-weight: 700; color: var(--accent);
+    font-variant-numeric: tabular-nums; min-width: 62px;
+  }
+  .bar {
+    flex: 1; height: 10px; border-radius: 999px; background: var(--track); overflow: hidden;
+  }
+  .bar span {
+    display: block; height: 100%; width: 63%;
+    background: var(--accent); border-radius: 999px;
+  }
+  .meta { font-size: 14px; font-weight: 600; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .wifi {
+    display: flex; align-items: flex-start; gap: 8px;
+    font-size: 12.5px; color: var(--text-dim); margin-top: 8px; line-height: 1.4;
+  }
+  .wifi::before {
+    content: ""; flex: none; width: 14px; height: 14px; margin-top: 1px;
+    border: 2px solid var(--text-dim); border-radius: 50%;
+    border-bottom-color: transparent; border-left-color: transparent;
+    transform: rotate(45deg) skew(10deg, 10deg); opacity: 0.85;
+  }
+  .dl-actions { margin-top: 14px; }
+  .btn {
+    min-height: 44px; padding: 0 20px; border-radius: 12px;
+    font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+  }
+  .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* Remaining steps */
+  .queue { display: flex; flex-direction: column; gap: 10px; }
+  .queue .row {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .queue .badge {
+    flex: none; width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid var(--border); color: var(--text-dim);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+  }
+  .queue h3 { font-size: 14px; font-weight: 600; }
+  .queue p { font-size: 12.5px; color: var(--text-dim); margin-top: 2px; line-height: 1.35; }
+  .queue .tag {
+    margin-left: auto; flex: none; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--accent); background: var(--accent-soft);
+    border-radius: 999px; padding: 5px 10px;
+  }
+  .queue .tag.waiting { color: var(--text-dim); background: var(--track); }
+
+  /* Record CTA + privacy */
+  .cta { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+  .record {
+    min-height: 52px; border-radius: 14px; border: none; cursor: not-allowed;
+    background: var(--disabled-bg); color: var(--disabled-text);
+    font-size: 16px; font-weight: 700; font-family: inherit;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .record .mic {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--disabled-text);
+  }
+  .record:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .reason { font-size: 13px; color: var(--text-dim); line-height: 1.45; }
+  .reason strong { color: var(--text); }
+  .privacy {
+    display: flex; align-items: flex-start; gap: 8px;
+    font-size: 13px; color: var(--accent); font-weight: 600; line-height: 1.4;
+  }
+  .privacy .check {
+    flex: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-ink);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; margin-top: 1px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Set up Parakeet STT</h1>
+    <p>Three quick steps before your first transcription</p>
+  </header>
+
+  <ol class="steps" aria-label="Setup progress">
+    <li class="current" aria-current="step">
+      <span class="num" aria-hidden="true">1</span>
+      <span class="lbl">Download model</span>
+    </li>
+    <li>
+      <span class="num" aria-hidden="true">2</span>
+      <span class="lbl">Grant microphone</span>
+    </li>
+    <li>
+      <span class="num" aria-hidden="true">3</span>
+      <span class="lbl">Record</span>
+    </li>
+  </ol>
+
+  <section class="card" aria-labelledby="dl-title">
+    <h2 id="dl-title">Downloading model</h2>
+    <p class="model">Parakeet TDT 0.6B v3 · int8 · 25 European languages</p>
+    <div class="progress-row">
+      <p class="pct" aria-hidden="true">63%</p>
+      <div class="bar" role="progressbar" aria-label="Model download progress"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="63">
+        <span></span>
+      </div>
+    </div>
+    <p class="meta">402 MB of 640 MB · ~80 s left</p>
+    <p class="wifi">Wi-Fi recommended — this is a one-time 640 MB download. It continues in the background if you leave this screen.</p>
+    <div class="dl-actions">
+      <button type="button" class="btn">Pause download</button>
+    </div>
+  </section>
+
+  <section class="queue" aria-label="Remaining setup steps">
+    <div class="row">
+      <span class="badge" aria-hidden="true">2</span>
+      <div>
+        <h3>Grant microphone</h3>
+        <p>We'll ask once, when recording starts. Audio stays on this device.</p>
+      </div>
+      <span class="tag">Next</span>
+    </div>
+    <div class="row">
+      <span class="badge" aria-hidden="true">3</span>
+      <div>
+        <h3>Record</h3>
+        <p>Unlocks after the model download finishes and the mic is granted.</p>
+      </div>
+      <span class="tag waiting">Waiting</span>
+    </div>
+  </section>
+
+  <section class="cta" aria-label="Start recording">
+    <button type="button" class="record" aria-disabled="true" aria-describedby="record-reason">
+      <span class="mic" aria-hidden="true"></span>Record
+    </button>
+    <p class="reason" id="record-reason">
+      <strong>Recording is unavailable right now:</strong> finish step 1 (model download)
+      and grant microphone access in step 2. The download above keeps running — you can
+      lock the screen meanwhile.
+    </p>
+    <p class="privacy">
+      <span class="check" aria-hidden="true">✓</span>
+      Runs 100% offline after download — audio never leaves your device.
+    </p>
+  </section>
+</body>
+</html>

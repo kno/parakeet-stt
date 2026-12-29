@@ -1,0 +1,28 @@
+{
+  "title": "STT app screens",
+  "brief": "Android on-device speech-to-text app powered by NVIDIA Parakeet TDT 0.6B v3 (int8, sherpa-onnx): the model is downloaded at runtime (~640 MB) and never bundled, transcription runs fully offline in 25 European languages, covering first-launch setup, live recording with streaming transcript, and the recording console.",
+  "feature": "odd/tasks/parakeet-stt.md",
+  "artboards": [
+    {
+      "file": "01-focus-console.html",
+      "title": "Focus console",
+      "tradeoff": "Dark, transcript-first console keeps every eye on the words with minimal chrome; setup, history and language switching are pushed to secondary controls.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-guided-flow.html",
+      "title": "Guided first-launch flow",
+      "tradeoff": "Light step-by-step checklist removes all first-launch guesswork (download progress, gated record action with an explicit reason); adds ceremony that repeat users would skip.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-live-studio.html",
+      "title": "Live studio",
+      "tradeoff": "Immersive dark stage with an animated waveform and a live session-summary card feels like a studio instrument; denser controls trade away the single-glance focus of the console.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}
