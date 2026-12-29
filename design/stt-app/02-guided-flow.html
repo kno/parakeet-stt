@@ -144,6 +144,12 @@
     background: var(--disabled-text);
   }
   .record:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .file-alt {
+    width: 100%; min-height: 48px; border-radius: 14px; cursor: pointer;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent);
+    font-size: 15px; font-weight: 700; font-family: inherit;
+  }
+  .file-alt:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .reason { font-size: 13px; color: var(--text-dim); line-height: 1.45; }
   .reason strong { color: var(--text); }
   .privacy {
@@ -230,6 +236,10 @@
       and grant microphone access in step 2. The download above keeps running — you can
       lock the screen meanwhile.
     </p>
+    <button type="button" class="file-alt" aria-label="Use an audio file — transcribe an existing recording (requires the model)">
+      Use a file
+    </button>
+    <p class="reason">Or transcribe an existing audio file instead of recording — it also unlocks when the model download finishes.</p>
     <p class="privacy">
       <span class="check" aria-hidden="true">✓</span>
       Runs 100% offline after download — audio never leaves your device.
