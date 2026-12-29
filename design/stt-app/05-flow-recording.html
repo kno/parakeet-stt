@@ -109,11 +109,15 @@
   .hint { font-size: 13px; color: var(--text-dim); }
   .secondary { display: flex; gap: 12px; width: 100%; }
   .secondary button {
-    flex: 1; min-height: 48px; border-radius: 12px; font-size: 15px; font-weight: 600;
+    flex: 1; min-height: 48px; border-radius: 12px; font-size: 13.5px; font-weight: 600;
     font-family: inherit; cursor: pointer;
     background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 0 6px;
   }
   .secondary button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .secondary button.primary-file {
+    background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+  }
 </style>
 </head>
 <body>
@@ -155,6 +159,7 @@
     <p class="hint">Tap to stop — the final transcript appears here</p>
     <div class="secondary">
       <button type="button">Pause</button>
+      <button type="button" class="primary-file" aria-label="Use an audio file — transcribe an existing recording">Use a file</button>
       <button type="button">History</button>
     </div>
   </section>
