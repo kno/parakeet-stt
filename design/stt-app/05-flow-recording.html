@@ -90,33 +90,6 @@
     background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
   }
 
-  /* Recent transcripts */
-  .recent {
-    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-    padding: 14px 18px;
-  }
-  .recent h2 {
-    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;
-    color: var(--text-dim); margin-bottom: 10px;
-  }
-  .recent ul { list-style: none; display: flex; flex-direction: column; }
-  .recent li { border-top: 1px solid var(--track); }
-  .recent li:first-child { border-top: none; }
-  .recent a {
-    display: flex; align-items: baseline; gap: 10px; min-height: 44px; padding: 10px 0;
-    text-decoration: none; color: var(--text);
-  }
-  .recent a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-  .recent .when { flex: none; font-size: 12.5px; color: var(--text-dim); font-variant-numeric: tabular-nums; min-width: 86px; }
-  .recent .preview {
-    flex: 1; font-size: 14px; line-height: 1.35;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .recent .meta-tag {
-    flex: none; font-size: 11px; font-weight: 700; color: var(--accent);
-    background: var(--accent-soft); border-radius: 999px; padding: 4px 9px;
-  }
-
   /* Controls */
   .controls {
     margin-top: auto;
@@ -173,33 +146,6 @@
     <button type="button" class="lang" aria-pressed="false">English</button>
     <button type="button" class="lang" aria-pressed="false">25 languages…</button>
   </nav>
-
-  <section class="recent" aria-label="Recent transcripts">
-    <h2>Recent transcripts</h2>
-    <ul>
-      <li>
-        <a href="#transcript-1">
-          <span class="when">Today 09:12</span>
-          <span class="preview">Reunión de producto — revisamos el roadmap del Q3 y las métricas de adopción…</span>
-          <span class="meta-tag">ES · 4:31</span>
-        </a>
-      </li>
-      <li>
-        <a href="#transcript-2">
-          <span class="when">Yesterday</span>
-          <span class="preview">Weekly sync — the release is on track, we still need sign-off from QA…</span>
-          <span class="meta-tag">EN · 12:05</span>
-        </a>
-      </li>
-      <li>
-        <a href="#transcript-3">
-          <span class="when">Mon 22</span>
-          <span class="preview">Nota de voz — llamar al proveedor sobre el pedido de servomotores…</span>
-          <span class="meta-tag">ES · 0:48</span>
-        </a>
-      </li>
-    </ul>
-  </section>
 
   <section class="controls">
     <p class="timer" aria-label="Elapsed time">00:42</p>

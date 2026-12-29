@@ -56,8 +56,20 @@
       "excerpt": "Copy",
       "comment": "el icono se superpone al texto, el botón debe ser más pequeño",
       "createdAt": "2026-12-29T07:29:14.935Z",
-      "status": "open",
+      "status": "resolved",
       "sentAt": "2026-12-29T07:29:14.963Z",
+      "resolvedAt": "2026-12-29T07:29:30.066Z",
+      "resolution": "Botón Copy rediseñado: icono SVG limpio (dos rectángulos, sin superposición) y botón más compacto (min-height 40px, padding reducido, tipografía 12px)."
+    },
+    {
+      "id": "5rar9myx",
+      "file": "05-flow-recording.html",
+      "selector": "body > section:nth-of-type(1)",
+      "excerpt": "RECENT TRANSCRIPTS Today 09:12 Reunión de producto — revisamos el roadmap del Q3 y las métricas de adopción… ES · 4:31 Yesterday Weekly sync — the release is on track, we still need sign-off from QA… EN · 12:05 Mon 22 Nota de voz — llamar al proveedor sobre el pedido de servomotores… ES · 0:48",
+      "comment": "No es el sitio adecuado cuando se está haciendo una grabación",
+      "createdAt": "2026-12-29T07:29:53.208Z",
+      "status": "open",
+      "sentAt": "2026-12-29T07:29:53.223Z",
       "resolvedAt": null
     }
   ]
