@@ -1,0 +1,25 @@
+package com.stt.domain
+
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Port for the model download lifecycle. Implemented in `:data` (task T3)
+ * on WorkManager with resume support and observable progress (AGENTS.md §5);
+ * no WorkManager or network type crosses this boundary.
+ */
+interface ModelDownloadRepository {
+    /**
+     * Observes the model download state. The first emission is always the
+     * current state; subsequent emissions follow the AGENTS.md §5 state
+     * machine: `Missing → Downloading → Verifying → Active`, with
+     * [ModelDownloadState.Failed] reachable from any stage.
+     */
+    fun observeState(): Flow<ModelDownloadState>
+
+    /**
+     * Starts (or resumes) the download of [asset]. Resume-aware: an
+     * interrupted download continues from where it stopped. Calling this
+     * while a download is already in flight must not start a second one.
+     */
+    suspend fun startDownload(asset: ModelAsset)
+}

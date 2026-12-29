@@ -19,6 +19,13 @@ kotlin {
 }
 
 dependencies {
+    // kotlinx-coroutines-core only (AGENTS.md §2): :domain exposes Flow-based
+    // ports and use cases (task T2), so coroutines-core is part of its public
+    // API surface. coroutines-android is NOT allowed here; dispatchers are
+    // owned by outer layers. `api` (not `implementation`) because Flow appears
+    // in public signatures consumed by :data/:app.
+    api(libs.kotlinx.coroutines.core)
+
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)
