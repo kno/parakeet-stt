@@ -8,8 +8,20 @@
       "excerpt": "Set up Parakeet STT Three quick steps before your first transcription 1 Download model 2 Grant microphone 3 Record Downloading model Parakeet TDT 0.6B v3 · int8 · 25 European languages 63% 402 MB of 640 MB · ~80 s left Wi-Fi recommended — this is a one-time 640 MB download. It continues in the backg",
       "comment": "la descarga del modelo es anterior a poder grabar, pero después debe estar en settings o similar",
       "createdAt": "2026-12-29T07:16:31.632Z",
-      "status": "open",
+      "status": "resolved",
       "sentAt": "2026-12-29T07:16:31.677Z",
+      "resolvedAt": "2026-12-29T07:16:54.274Z",
+      "resolution": "Añadido botón Settings en el header y nota en la tarjeta: tras el primer arranque el modelo se gestiona desde Settings (actualizar, borrar, descargar de nuevo)."
+    },
+    {
+      "id": "5mbcy3om",
+      "file": "05-flow-recording.html",
+      "selector": "body > main",
+      "excerpt": "RECORDING — TRANSCRIBING LIVE …y el informe trimestral de ventas muestra un crecimiento del doce por ciento respecto al anterior, impulsado principalmente por el mercado español",
+      "comment": "necesita una opción para copiar el texto al portapapeles",
+      "createdAt": "2026-12-29T07:24:37.564Z",
+      "status": "open",
+      "sentAt": "2026-12-29T07:24:37.584Z",
       "resolvedAt": null
     }
   ]
