@@ -113,4 +113,7 @@
     <string name="settings_delete_confirm">Delete</string>
     <string name="settings_delete_cancel">Cancel</string>
     <string name="settings_delete_done">Model deleted — download it again to transcribe.</string>
+
+    <!-- Share target (task T7): confirmation shown when a share intent delivers an audio file -->
+    <string name="share_received">Audio file received — it will be transcribed on this device.</string>
 </resources>

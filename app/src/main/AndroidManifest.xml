@@ -36,6 +36,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!--
+              Task T7 (spec log L18): offer the app as a share target for
+              audio files, so files shared from other apps transcribe through
+              the existing file-import path. Single-file scope only: SEND_MULTIPLE
+              is deliberately NOT declared (spike decision — one shared file at
+              a time). The shared Uri is read-only content decoded in place;
+              no new permissions are added (AGENTS.md §7). android:exported
+              above is already true (required by the LAUNCHER filter) and
+              remains required for this filter.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

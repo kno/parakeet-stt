@@ -73,4 +73,7 @@ dependencies {
     // outside this task's edit surface — fold the entry into the catalog at
     // commit time.
     implementation("androidx.hilt:hilt-lifecycle-viewmodel-compose:1.3.0")
+
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
 }
