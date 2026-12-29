@@ -5,15 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,7 +25,6 @@ import com.stt.ui.LanguageDisplay
 import com.stt.ui.SttColors
 import com.stt.ui.SttShape
 import com.stt.ui.SttType
-import com.stt.ui.components.BackButton
 import com.stt.ui.components.RowDivider
 import com.stt.ui.components.ScreenScaffold
 import com.stt.ui.components.SttCard
@@ -126,7 +120,11 @@ private fun HistoryRow(
 
 /**
  * Full-transcript overlay (opened from a history row): the complete text
- * plus language/duration/date metadata, in the same card language.
+ * plus language/duration/date metadata, in the same card language. It reuses
+ * the shared [ScreenScaffold] chrome (task T9/T10): the back control renders
+ * from the scaffold's single header slot — top-start, identical position to
+ * every other screen — and inherits the scaffold's window-inset handling
+ * instead of duplicating the chrome.
  */
 @Composable
 fun TranscriptDetailOverlay(
@@ -134,44 +132,32 @@ fun TranscriptDetailOverlay(
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
-    Surface(color = SttColors.Background, modifier = Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BackButton(
-                    contentDescription = stringResource(R.string.back_a11y),
-                    onClick = onDismiss,
-                )
-                Text(stringResource(R.string.transcript_detail_title), style = SttType.ScreenTitle, color = SttColors.Text)
-            }
-            SttCard {
-                Text(stamped.record.transcript.text, style = SttType.Transcript, color = SttColors.Text)
-                VerticalSpacer(height = 12.dp)
-                Text(
-                    stringResource(
-                        R.string.detail_language_format,
-                        LanguageDisplay.displayName(stamped.record.transcript.language),
-                    ),
-                    style = SttType.Reason,
-                )
-                Text(
-                    stringResource(
-                        R.string.detail_duration_format,
-                        Formatters.formatTimer(stamped.record.session.durationMillis),
-                    ),
-                    style = SttType.Reason,
-                )
-                Text(
-                    stringResource(R.string.detail_recorded_format, Formatters.formatRecency(stamped.savedAtMillis)),
-                    style = SttType.Reason,
-                )
-            }
+    ScreenScaffold(
+        title = stringResource(R.string.transcript_detail_title),
+        onBackClick = onDismiss,
+        backContentDescription = stringResource(R.string.back_a11y),
+    ) {
+        SttCard {
+            Text(stamped.record.transcript.text, style = SttType.Transcript, color = SttColors.Text)
+            VerticalSpacer(height = 12.dp)
+            Text(
+                stringResource(
+                    R.string.detail_language_format,
+                    LanguageDisplay.displayName(stamped.record.transcript.language),
+                ),
+                style = SttType.Reason,
+            )
+            Text(
+                stringResource(
+                    R.string.detail_duration_format,
+                    Formatters.formatTimer(stamped.record.session.durationMillis),
+                ),
+                style = SttType.Reason,
+            )
+            Text(
+                stringResource(R.string.detail_recorded_format, Formatters.formatRecency(stamped.savedAtMillis)),
+                style = SttType.Reason,
+            )
         }
     }
 }

@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.content.IntentCompat
+import androidx.core.view.WindowCompat
 import com.stt.ui.SttApp
 import com.stt.ui.SttTheme
 import com.stt.ui.share.ShareIntentOutcome
@@ -30,6 +31,7 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyLightSystemBarAppearance()
         val sharedAudioUriString = extractSharedAudioUri(intent)
         if (savedInstanceState == null && sharedAudioUriString != null) {
             Toast.makeText(this, R.string.share_received, Toast.LENGTH_SHORT).show()
@@ -38,6 +40,21 @@ class MainActivity : ComponentActivity() {
             SttTheme {
                 SttApp(sharedAudioUri = sharedAudioUriString)
             }
+        }
+    }
+
+    /**
+     * Task T9 (spec log L19): targetSdk 36 enforces edge-to-edge, so the app
+     * draws behind the system bars; content insets are applied once, at the
+     * shared ScreenScaffold root, so every screen inherits them. Here we only
+     * match the system-bar icon appearance to the light guided-flow theme:
+     * dark status- and navigation-bar icons on the light background, for
+     * contrast.
+     */
+    private fun applyLightSystemBarAppearance() {
+        WindowCompat.getInsetsController(window, window.decorView)?.apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
         }
     }
 

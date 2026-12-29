@@ -1,6 +1,7 @@
 # Gradle / Android build outputs
 build/
 .gradle/
+.kotlin/
 captures/
 .externalNativeBuild/
 .cxx/
