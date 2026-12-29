@@ -136,8 +136,11 @@ class RecordingViewModel
         private var eventsJob: Job? = null
         private val capturedBytes = AtomicLong()
         private var tickerJob: Job? = null
-        private var elapsedBaseMillis = 0L
-        private var tickerStartedAtMillis = 0L
+
+        // T8 defect 2: the elapsed-time arithmetic lives in SessionTimer so
+        // pause/resume/stop compose without double-counting (base reset on
+        // resume, stale segment re-added on stop-from-PAUSED).
+        private val timer = SessionTimer(SystemClock::elapsedRealtime)
         private var finalizeStartElapsedMillis = 0L
         private var residentKbBeforeDecode = 0L
 
@@ -177,7 +180,7 @@ class RecordingViewModel
                         )
                     if (started) {
                         _state.update { it.copy(phase = RecordingPhase.RECORDING) }
-                        startTicker()
+                        resumeTicker()
                     }
                 }
 
@@ -432,21 +435,40 @@ class RecordingViewModel
             tickerJob = null
         }
 
+        /** Starts the ticker for a NEW session, from zero (T8 defect 2). */
         private fun startTicker() {
-            elapsedBaseMillis = 0L
-            tickerStartedAtMillis = SystemClock.elapsedRealtime()
+            timer.startNewSession()
+            launchTickerLoop()
+        }
+
+        /**
+         * Resumes the ticker after a pause, continuing from the accumulated
+         * base instead of restarting from zero (T8 defect 2).
+         */
+        private fun resumeTicker() {
+            timer.resume()
+            launchTickerLoop()
+        }
+
+        private fun launchTickerLoop() {
+            tickerJob?.cancel()
             tickerJob =
                 viewModelScope.launch {
                     while (currentCoroutineContext().isActive) {
-                        val elapsed = elapsedBaseMillis + (SystemClock.elapsedRealtime() - tickerStartedAtMillis)
-                        _state.update { it.copy(elapsedMillis = elapsed) }
+                        _state.update { it.copy(elapsedMillis = timer.elapsedMillis()) }
                         delay(TICK_INTERVAL_MILLIS)
                     }
                 }
         }
 
+        /**
+         * Pauses the ticker, folding the running segment into the base.
+         * [SessionTimer.pause] is idempotent, so calling this from
+         * [stopRecording] while already PAUSED cannot double-count the
+         * paused interval (T8 defect 2).
+         */
         private fun pauseTicker() {
-            elapsedBaseMillis += SystemClock.elapsedRealtime() - tickerStartedAtMillis
+            timer.pause()
             tickerJob?.cancel()
             tickerJob = null
         }

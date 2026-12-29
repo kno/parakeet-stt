@@ -38,6 +38,7 @@ import com.stt.ui.SttType
 import com.stt.ui.components.CaretGlyph
 import com.stt.ui.components.CompactCopyButton
 import com.stt.ui.components.LanguageChip
+import com.stt.ui.components.RecordButton
 import com.stt.ui.components.RecordingDot
 import com.stt.ui.components.ScreenScaffold
 import com.stt.ui.components.SecondaryButton
@@ -56,6 +57,12 @@ import kotlinx.coroutines.launch
  * Deliberately absent (design decisions): the setup step indicator (comment
  * dmlsafoe — setup-only) and any recent-transcripts list (comment 5rar9myx —
  * history lives on its own screen).
+ *
+ * Task T8 fixes: the big timer is shown only while the session is active
+ * (defect 1, [isTimerVisible]); entering the screen never auto-starts a
+ * recording — recording begins only on the IDLE Record CTA, and pending
+ * shared/picked files route to the batch path without touching the mic
+ * (defect 3, [pendingFileEntry]).
  */
 @Composable
 fun RecordingScreen(
@@ -74,13 +81,21 @@ fun RecordingScreen(
             uri?.let(viewModel::onAudioFilePicked)
         }
 
-    LaunchedEffect(Unit) {
-        if (state.phase == RecordingPhase.IDLE) viewModel.startRecording()
-    }
+    // T8 defect 3 (spec log L21): NO auto-start on entry. The previous
+    // `LaunchedEffect(Unit) { if (phase == IDLE) startRecording() }` opened
+    // the mic on file-import/share routes before the batch decode took over
+    // (and its RECORDING phase made onAudioFilePicked drop the pending
+    // file). The sole entry side effect is the pending-file decision below.
     LaunchedEffect(pendingFileUri) {
-        if (pendingFileUri != null) {
-            viewModel.onAudioFilePicked(Uri.parse(pendingFileUri))
-            onPendingFileConsumed()
+        when (val entry = pendingFileEntry(pendingFileUri)) {
+            PendingFileEntry.None -> {
+                Unit
+            }
+
+            is PendingFileEntry.Deliver -> {
+                viewModel.onAudioFilePicked(Uri.parse(entry.uri))
+                onPendingFileConsumed()
+            }
         }
     }
 
@@ -147,11 +162,25 @@ fun RecordingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                Formatters.formatTimer(state.elapsedMillis),
-                style = SttType.Timer,
-                color = SttColors.Text,
-            )
+            // T8 defect 3: the IDLE state's primary CTA (guided-flow `.record`
+            // language); recording starts only from this explicit action.
+            if (state.phase == RecordingPhase.IDLE) {
+                RecordButton(
+                    label = stringResource(R.string.record_cta),
+                    enabled = true,
+                    onClick = viewModel::startRecording,
+                )
+            }
+            // T8 defect 1 (spec log L19): the timer is visible ONLY while the
+            // session is active; in IDLE/DONE/ERROR the elapsed duration
+            // belongs to the PERFORMANCE metrics card, not a frozen timer.
+            if (isTimerVisible(state.phase)) {
+                Text(
+                    Formatters.formatTimer(state.elapsedMillis),
+                    style = SttType.Timer,
+                    color = SttColors.Text,
+                )
+            }
             if (state.phase == RecordingPhase.RECORDING || state.phase == RecordingPhase.PAUSED) {
                 StopButton(
                     label = stringResource(R.string.stop_recording),
