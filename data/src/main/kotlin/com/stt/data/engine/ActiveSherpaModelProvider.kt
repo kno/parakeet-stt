@@ -1,5 +1,9 @@
 package com.stt.data.engine
 
+import com.stt.data.download.ActiveManifestRead
+import com.stt.data.download.ModelDirectories
+import com.stt.data.download.ModelManifestStore
+
 /**
  * Resolves the filesystem location of the currently active model for the
  * [SherpaTranscriptionEngine].
@@ -21,12 +25,37 @@ fun interface ActiveSherpaModelProvider {
 }
 
 /**
- * Provisional [ActiveSherpaModelProvider] bound by [SherpaEngineModule] so
- * the Hilt graph is complete before task T3 lands: it reports no active
- * model, making transcription fail with
- * [com.stt.domain.TranscriptionError.ModelNotReady] until T3's download
- * layer replaces this binding with the manifest-backed provider.
+ * Manifest-backed [ActiveSherpaModelProvider] (task T3), bound by
+ * [SherpaEngineModule]: resolves the active model from the versioned
+ * activation manifest written by the download layer only after every file's
+ * SHA-256 passed verification (AGENTS.md §5).
+ *
+ * When the manifest exists and its versioned directory is present, the
+ * provider exposes the model directory and the manifest's file names via
+ * [SherpaModelPaths.fromManifest] (the engine receives the [com.stt.domain.ModelAsset]
+ * file roles, never hardcoded names). Otherwise — no manifest, corrupt
+ * manifest, or missing directory — it reports no active model, and the
+ * engine fails with `ModelNotReady` instead of loading a partial model.
+ *
+ * Deep byte-level integrity (SHA-256 re-verification of model files) is
+ * owned by the download layer's startup integrity check
+ * ([com.stt.data.download.StartupIntegrityChecker]), not by this resolver:
+ * [resolve] only reads the small manifest file and checks directory
+ * presence, keeping per-transcription resolution cheap.
  */
-internal object NoActiveModelProvider : ActiveSherpaModelProvider {
-    override fun resolve(): SherpaModelPaths? = null
+internal class ManifestBackedActiveSherpaModelProvider(
+    private val manifestStore: ModelManifestStore,
+    private val directories: ModelDirectories,
+) : ActiveSherpaModelProvider {
+    override fun resolve(): SherpaModelPaths? {
+        val manifest = (manifestStore.readActive() as? ActiveManifestRead.Found)?.manifest ?: return null
+        val modelDirectory =
+            try {
+                directories.versionDirectory(manifest.version)
+            } catch (invalidVersion: IllegalArgumentException) {
+                return null
+            }
+        if (!modelDirectory.isDirectory) return null
+        return SherpaModelPaths.fromManifest(manifest.toModelAsset(), modelDirectory)
+    }
 }

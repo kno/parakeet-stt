@@ -176,6 +176,18 @@ dependencies {
     // Hilt wiring scaffolding only; real bindings arrive with T3/T4.
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    // WorkManager-driven model download (task T3, AGENTS.md §5): resume,
+    // exponential backoff, observable progress. No androidx.hilt:hilt-work:
+    // the download Worker is wired manually — WorkManager's default factory
+    // constructs it via its (Context, WorkerParameters) constructor and it
+    // reaches the Hilt graph through dagger.hilt.android.EntryPointAccessors
+    // (verified present in hilt-android 2.61). hilt-work would add a
+    // dependency AND require a Configuration.Provider registration in the
+    // application class; the manual path is strictly smaller and compiles
+    // with the existing graph.
+    implementation(libs.androidx.work.runtime.ktx)
+
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

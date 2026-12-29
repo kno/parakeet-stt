@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!--
-      Scaffold manifest (task T1): no permissions yet — RECORD_AUDIO is added
-      with the recording feature in T3+ (AGENTS.md §6 requires a runtime
-      request with rationale). allowBackup is false per AGENTS.md §7:
-      recordings and the downloaded model must not leave the device via
-      auto-backup without an explicit product-owner decision.
+      INTERNET is the ONLY permitted network use in this app (AGENTS.md §7):
+      the runtime download of the Parakeet model from the public Hugging Face
+      repository (task T3). All transcription is on-device; audio and
+      transcripts never leave the device. Do not add network permissions or
+      libraries that would route user content off-device.
+
+      RECORD_AUDIO is added with the recording feature in T5 (AGENTS.md §6
+      requires a runtime request with rationale). allowBackup is false per
+      AGENTS.md §7: recordings and the downloaded model must not leave the
+      device via auto-backup without an explicit product-owner decision.
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".SttApplication"
         android:allowBackup="false"
