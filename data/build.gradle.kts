@@ -176,4 +176,8 @@ dependencies {
     // Hilt wiring scaffolding only; real bindings arrive with T3/T4.
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
 }
