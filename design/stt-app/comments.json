@@ -32,9 +32,10 @@
       "excerpt": "✓ Download model",
       "comment": "toda la parte del setup no es necesaria en esta pantalla",
       "createdAt": "2026-12-29T07:25:02.928Z",
-      "status": "open",
+      "status": "resolved",
       "sentAt": "2026-12-29T07:25:02.943Z",
-      "resolvedAt": null
+      "resolvedAt": "2026-12-29T07:27:28.912Z",
+      "resolution": "Eliminado el indicador de pasos de setup (Download model / Grant microphone / Record) de la pantalla de grabación; el indicador solo vive en el flujo de primer arranque (02)."
     },
     {
       "id": "cfkwqk3n",
