@@ -130,10 +130,13 @@ data class RecordingUiState(
  *   untouched per the T5 constraint. The file path uses the same mechanism
  *   (T15): its final accuracy pass is the session's `stop()` over the
  *   fully-fed buffer, replacing the old single offline batch decode.
- * - History persistence uses an in-memory [com.stt.domain.TranscriptionHistoryRepository]
- *   binding (no Room implementation exists yet); the session id carries a
+ * - History persistence goes through the
+ *   [com.stt.domain.TranscriptionHistoryRepository] port, backed by a Room
+ *   implementation in :data (follow-up F2, commit 481226e), so recording
+ *   history survives process death; the session id carries a
  *   `file-`/`mic-` prefix as the source convention because the domain
- *   [RecordingSession] has no source field and `:domain` is frozen.
+ *   [RecordingSession] has no source field (`:domain` was frozen when the
+ *   convention was introduced in T5).
  * - Task T14 (spec log L29): the file-batch path now surfaces deterministic
  *   decode progress (throttled by the data layer), a ticking elapsed-time
  *   counter, and a best-effort file label, so a shared/picked file no longer
@@ -182,7 +185,8 @@ class RecordingViewModel
                     }
 
                     ModelReadiness.Ready -> {
-                        Unit
+                        // Model ready: nothing to do here — fall through to
+                        // beginLiveSession() below.
                     }
                 }
                 beginLiveSession()
@@ -212,7 +216,7 @@ class RecordingViewModel
                 }
 
                 else -> {
-                    Unit
+                    // All other phases ignore the pause toggle.
                 }
             }
         }
@@ -259,7 +263,8 @@ class RecordingViewModel
                     }
 
                     ModelReadiness.Ready -> {
-                        Unit
+                        // Model ready: nothing to do here — fall through to
+                        // the TRANSCRIBING_FILE state update below.
                     }
                 }
                 _state.update {

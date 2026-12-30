@@ -31,9 +31,22 @@
       no PNG densities are needed. roundIcon uses the same adaptive
       icon under the launcher's round mask.
     -->
+    <!--
+      Backup-exclusion wiring (F2 follow-up, AGENTS.md §7): the Room
+      transcription-history database (stt-history.db, app-private, created
+      by :data HistoryModule) must not ride OS auto-backup or device-to-
+      device transfer. android:allowBackup="false" below is the baseline
+      exclusion; the two rule files make the per-file exclusion explicit on
+      every OS version — fullBackupContent covers Android 6–11, and
+      dataExtractionRules covers Android 12+ (cloud backup AND D2D
+      transfer). All other app data keeps its default behavior. See
+      res/xml/backup_rules.xml and res/xml/data_extraction_rules.xml.
+    -->
     <application
         android:name=".SttApplication"
         android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"

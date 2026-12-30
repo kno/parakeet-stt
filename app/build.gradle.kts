@@ -61,18 +61,11 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     // Task T5: Hilt → Compose ViewModel injection (hiltViewModel() for
-    // @HiltViewModel ViewModels). Justification for this new dependency:
-    // the spike's ViewModels need Hilt-injected use cases/ports; this is the
-    // standard mechanism. Chosen over androidx.hilt:hilt-navigation-compose
-    // because that pulls navigation-compose (2.9.x), which this spike does
-    // not use — hilt-lifecycle-viewmodel-compose provides hiltViewModel()
-    // alone. Version pinned to 1.3.0: 1.4.0 declares minCompileSdk=37
-    // (verified via aar-metadata.properties) and fails AGP 9's dependency
-    // check against android-36, mirroring the catalog's androidx pinning
-    // rule. Not yet in gradle/libs.versions.toml because that file is
-    // outside this task's edit surface — fold the entry into the catalog at
-    // commit time.
-    implementation("androidx.hilt:hilt-lifecycle-viewmodel-compose:1.3.0")
+    // @HiltViewModel ViewModels). Dependency folded into the version catalog
+    // (follow-up F4): see the androidxHilt version note in
+    // gradle/libs.versions.toml for the full justification and the 1.3.0 pin
+    // (1.4.0 declares minCompileSdk=37 and fails AGP 9's check vs android-36).
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
