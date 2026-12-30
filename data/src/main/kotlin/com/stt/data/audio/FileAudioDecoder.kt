@@ -8,6 +8,7 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.util.Log
 import com.stt.domain.PcmAudio
+import com.stt.domain.PcmAudioContract
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -47,6 +48,32 @@ fun interface FileAudioDecodeProgress {
      *   publish a track duration).
      */
     fun onProgress(fraction: Float)
+}
+
+/**
+ * Streaming PCM chunk callback for [FileAudioDecoder.decode] (task T15,
+ * spec log L31 — the transcript should appear progressively while the file
+ * decodes).
+ *
+ * The decoder emits chunks AS they decode, in stream order, each conforming
+ * to the 16 kHz mono float32 contract ([PcmAudio]) — the same conversion as
+ * the final full buffer (channel downmix + linear-interpolation resample),
+ * byte-identical to what [PcmAudioConverter.toMono16k] produces over the
+ * same bytes, so a consumer that accumulates the chunks holds exactly the
+ * full converted audio. Chunks carry at least
+ * [FileAudioDecoder.CHUNK_EMISSION_MIN_FRAMES] contract frames, except the
+ * final flush emitted when decoding completes.
+ *
+ * Callbacks run on the decode dispatcher thread while [decode] is in
+ * flight; implementations must be thread-safe and must not block (the
+ * presentation layer bridges them into a streaming session via a channel).
+ * Emission requires the decoded PCM encoding to be known — the codec path
+ * relies on MediaCodec's FORMAT_CHANGED event preceding every data buffer
+ * (the same assumption the T14 progress counter makes).
+ */
+fun interface FileAudioDecodeChunk {
+    /** Called once per decoded chunk, in stream order. */
+    fun onChunk(chunk: PcmAudio)
 }
 
 /**
@@ -141,6 +168,213 @@ internal class DecodeProgressTracker(
 }
 
 /**
+ * Incremental 16 kHz mono conversion for [FileAudioDecoder]'s streaming
+ * chunk emission (task T15, spec log L31).
+ *
+ * Converts decoded PCM buffers ([addBytes]) into contract-conforming
+ * float32 chunks as they arrive: channels are downmixed and the signal is
+ * resampled by linear interpolation with the SAME per-frame math as
+ * [PcmAudioConverter.toMono16k], so the concatenation of every emitted
+ * chunk is byte-identical to converting the whole buffer at once (verified
+ * by [PcmChunkStreamConverterTest] equivalence tests). Output frames are
+ * only emitted while BOTH interpolation source frames are inside the
+ * buffered history — the trailing frames that need end-clamping are
+ * converted by [finish], reproducing [PcmAudioConverter.toMono16k]'s
+ * clamp-to-last-frame semantics exactly.
+ *
+ * Buffering policy: converted frames accumulate until at least
+ * [minChunkFrames] are pending, then one chunk is emitted; [finish] flushes
+ * the remainder. The raw input history is retained for the stream's
+ * lifetime — the decoder already holds the full decoded PCM in memory
+ * (documented spike limitation), so the additional float history stays
+ * within the same short-file envelope.
+ *
+ * Degenerate configurations (non-positive sample rate, channel count, or
+ * frame threshold) emit nothing, mirroring [PcmAudioConverter.toMono16k]'s
+ * empty result for invalid rates/channels.
+ */
+internal class PcmChunkStreamConverter(
+    private val inputSampleRate: Int,
+    private val inputChannelCount: Int,
+    private val sixteenBit: Boolean,
+    private val minChunkFrames: Int,
+) {
+    private val isValid: Boolean
+        get() = inputSampleRate > 0 && inputChannelCount > 0 && minChunkFrames > 0
+
+    /** All decoded input floats so far (interleaved); complete samples only. */
+    private var history = FloatArray(0)
+
+    /** Number of floats in use in [history]. */
+    private var historySize = 0
+
+    /** Absolute index of the next output frame to convert. */
+    private var nextOutputFrame = 0
+
+    /** Converted frames pending emission (flushed at [minChunkFrames]). */
+    private var chunkBuffer = FloatArray(0)
+    private var chunkBufferFrames = 0
+    private var finished = false
+
+    /**
+     * Adds one decoded PCM buffer and emits as many chunks as the buffered
+     * frames allow, in stream order.
+     */
+    fun addBytes(
+        bytes: ByteArray,
+        onChunk: (PcmAudio) -> Unit,
+    ) {
+        check(!finished) { "PcmChunkStreamConverter: addBytes after finish" }
+        if (!isValid || bytes.isEmpty()) return
+        val floats = PcmAudioConverter.bytesToFloatSamples(bytes, sixteenBit)
+        if (floats.isEmpty()) return
+        appendToHistory(floats)
+        convertSafePrefix(onChunk)
+    }
+
+    /**
+     * Ends the stream: converts the remaining output frames with
+     * end-clamping (identical to [PcmAudioConverter.toMono16k] over the
+     * whole buffer) and flushes the partial chunk.
+     */
+    fun finish(onChunk: (PcmAudio) -> Unit) {
+        if (finished) return
+        finished = true
+        if (!isValid) return
+        val ratio = sampleRateRatio()
+        val inputFrames = historySize / inputChannelCount
+        // Mirrors PcmAudioConverter.toMono16k's total: (inputFrames / ratio).toInt().
+        val totalOutputFrames = (inputFrames / ratio).toInt()
+        while (nextOutputFrame < totalOutputFrames) {
+            appendConvertedFrame(nextOutputFrame, ratio, inputFrames)
+            if (chunkBufferFrames >= minChunkFrames) flushChunk(onChunk)
+            nextOutputFrame++
+        }
+        if (chunkBufferFrames > 0) flushChunk(onChunk)
+    }
+
+    /**
+     * Converts output frames while BOTH interpolation source frames
+     * (floor(m * ratio) and floor(m * ratio) + 1) are inside the history:
+     * floor(m * ratio) <= inputFrames - 2, i.e. m <= (inputFrames - 2) / ratio.
+     */
+    private fun convertSafePrefix(onChunk: (PcmAudio) -> Unit) {
+        val ratio = sampleRateRatio()
+        val inputFrames = historySize / inputChannelCount
+        if (inputFrames < 2) return
+        val safeExclusive = ((inputFrames - 2L) / ratio).toLong() + 1
+        while (nextOutputFrame < safeExclusive) {
+            appendConvertedFrame(nextOutputFrame, ratio, inputFrames)
+            if (chunkBufferFrames >= minChunkFrames) flushChunk(onChunk)
+            nextOutputFrame++
+        }
+    }
+
+    /**
+     * One output frame with the exact per-frame math of
+     * [PcmAudioConverter.toMono16k] (including its clamp-to-last-frame
+     * behaviour); the 16 kHz mono identity passes samples through
+     * unchanged, mirroring [PcmAudioConverter.toMono16k]'s identity return.
+     */
+    private fun appendConvertedFrame(
+        outputFrame: Int,
+        ratio: Double,
+        inputFrames: Int,
+    ) {
+        val sourcePosition = outputFrame * ratio
+        val frameIndex = sourcePosition.toInt().coerceAtMost(inputFrames - 1)
+        val sample =
+            if (inputSampleRate == PcmAudioContract.SAMPLE_RATE_HZ && inputChannelCount == PcmAudioContract.CHANNEL_COUNT) {
+                history[frameIndex]
+            } else {
+                val nextFrameIndex = (frameIndex + 1).coerceAtMost(inputFrames - 1)
+                val fraction = (sourcePosition - frameIndex).toFloat()
+                (0 until inputChannelCount).fold(0f) { accumulated, channel ->
+                    val current = history[frameIndex * inputChannelCount + channel]
+                    val next = history[nextFrameIndex * inputChannelCount + channel]
+                    accumulated + current + (next - current) * fraction
+                } / inputChannelCount
+            }
+        appendToChunkBuffer(sample)
+    }
+
+    private fun sampleRateRatio(): Double = inputSampleRate.toDouble() / PcmAudioContract.SAMPLE_RATE_HZ
+
+    private fun appendToHistory(floats: FloatArray) {
+        val required = historySize + floats.size
+        if (required > history.size) {
+            val grown = FloatArray(maxOf(required, history.size * 2))
+            history.copyInto(grown, 0, 0, historySize)
+            history = grown
+        }
+        floats.copyInto(history, historySize)
+        historySize += floats.size
+    }
+
+    private fun appendToChunkBuffer(sample: Float) {
+        if (chunkBufferFrames == chunkBuffer.size) {
+            val grown = FloatArray(maxOf(chunkBufferFrames + 1, chunkBuffer.size * 2))
+            chunkBuffer.copyInto(grown, 0, 0, chunkBufferFrames)
+            chunkBuffer = grown
+        }
+        chunkBuffer[chunkBufferFrames++] = sample
+    }
+
+    private fun flushChunk(onChunk: (PcmAudio) -> Unit) {
+        if (chunkBufferFrames == 0) return
+        onChunk(PcmAudio(PcmAudioConverter.floatSamplesToFloat32Le(chunkBuffer.copyOf(chunkBufferFrames))))
+        chunkBufferFrames = 0
+    }
+}
+
+/**
+ * Routes decoded PCM buffers into contract-conforming [FileAudioDecodeChunk]
+ * emissions (task T15). Owns the lazily-created [PcmChunkStreamConverter]
+ * and the encoding gate: chunks convert only once the decoded PCM encoding
+ * is known (codec path: MediaCodec's FORMAT_CHANGED precedes every data
+ * buffer; passthrough path: the track encoding, defaulting to 16-bit —
+ * the same resolution as the final full-buffer conversion).
+ *
+ * No-op when no sink was supplied, so [FileAudioDecoder.decode] callers
+ * that do not stream pay nothing.
+ */
+internal class PcmChunkEmitter(
+    private val sink: FileAudioDecodeChunk?,
+    private val inputSampleRate: Int,
+    private val inputChannelCount: Int,
+) {
+    private var converter: PcmChunkStreamConverter? = null
+
+    /**
+     * Feeds one decoded buffer. [encodingPcm] null means the output
+     * encoding is not known yet — the buffer cannot be converted and is
+     * skipped (never precedes data on the codec path; see
+     * [FileAudioDecodeChunk] KDoc).
+     */
+    fun onDecodedBytes(
+        bytes: ByteArray,
+        encodingPcm: Int?,
+    ) {
+        val target = sink ?: return
+        if (bytes.isEmpty() || encodingPcm == null) return
+        val active =
+            converter
+                ?: PcmChunkStreamConverter(
+                    inputSampleRate = inputSampleRate,
+                    inputChannelCount = inputChannelCount,
+                    sixteenBit = encodingPcm == AudioFormat.ENCODING_PCM_16BIT,
+                    minChunkFrames = FileAudioDecoder.CHUNK_EMISSION_MIN_FRAMES,
+                ).also { converter = it }
+        active.addBytes(bytes) { chunk -> target.onChunk(chunk) }
+    }
+
+    /** Flushes the converter's remainder; no-op when no chunks were produced. */
+    fun finish() {
+        converter?.finish { chunk -> sink?.onChunk(chunk) }
+    }
+}
+
+/**
  * Outcome of decoding an imported audio file to the 16 kHz mono float32
  * contract.
  */
@@ -183,6 +417,13 @@ sealed interface FileAudioDecodeResult {
  * [FileAudioDecoder.MIN_PROGRESS_EMISSION_INTERVAL_MILLIS]; when the total
  * is unknown it emits [FileAudioDecoder.UNKNOWN_PROGRESS_FRACTION] (-1f) so
  * the UI can show an indeterminate indicator.
+ *
+ * Chunked emission (task T15, spec log L31): [decode] additionally accepts
+ * an optional [FileAudioDecodeChunk]. The decoder converts decoded PCM
+ * buffers to the 16 kHz mono contract incrementally and emits them AS they
+ * decode (in addition to the final full [FileAudioDecodeResult.Success]
+ * buffer), so a caller can drive a simulated-streaming session and surface
+ * progressive partials while the file still decodes.
  */
 class FileAudioDecoder {
     /**
@@ -199,6 +440,10 @@ class FileAudioDecoder {
      *   overload: existing positional/named call sites keep compiling
      *   unchanged, the default preserves the old no-progress behavior
      *   exactly, and one KDoc covers both shapes.
+     * @param chunk optional streaming PCM-chunk callback (task T15).
+     *   Contract-conforming (16 kHz mono float32) chunks are emitted AS
+     *   the file decodes, in stream order, in addition to the final full
+     *   buffer. Same source-compatibility rationale as [progress].
      * @return [FileAudioDecodeResult.Success] with contract-conforming
      *   [PcmAudio], or [FileAudioDecodeResult.Failure] with a typed error.
      */
@@ -207,12 +452,14 @@ class FileAudioDecoder {
         uri: Uri,
         ioDispatcher: CoroutineDispatcher,
         progress: FileAudioDecodeProgress? = null,
-    ): FileAudioDecodeResult = withContext(ioDispatcher) { decodeBlocking(context, uri, progress) }
+        chunk: FileAudioDecodeChunk? = null,
+    ): FileAudioDecodeResult = withContext(ioDispatcher) { decodeBlocking(context, uri, progress, chunk) }
 
     private fun decodeBlocking(
         context: Context,
         uri: Uri,
         progress: FileAudioDecodeProgress?,
+        chunk: FileAudioDecodeChunk?,
     ): FileAudioDecodeResult {
         val extractor = MediaExtractor()
         try {
@@ -256,12 +503,17 @@ class FileAudioDecoder {
                     totalSamples = FileAudioDecodeProgressMath.totalSamples(readDurationMicros(trackFormat), sampleRate),
                 )
 
+            // T15: streaming chunk emission — no-op when no sink was supplied.
+            val chunkEmitter = PcmChunkEmitter(chunk, sampleRate, channelCount)
+
             val decoded =
                 try {
-                    decodeWithCodec(extractor, mimeType, trackFormat, tracker, channelCount)
+                    decodeWithCodec(extractor, mimeType, trackFormat, tracker, chunkEmitter, channelCount)
                         ?: decodePassthrough( // PCM tracks (e.g. wav) have no decoder
                             extractor,
                             tracker,
+                            chunkEmitter,
+                            trackEncoding,
                             passthroughFrameBytes(trackEncoding, channelCount),
                         )
                 } catch (invalid: IllegalArgumentException) {
@@ -278,6 +530,7 @@ class FileAudioDecoder {
                     )
                 }
             tracker.finish()
+            chunkEmitter.finish()
 
             if (decoded.bytes.isEmpty()) {
                 return FileAudioDecodeResult.Failure(FileAudioDecodeError.EmptyAudio)
@@ -307,6 +560,7 @@ class FileAudioDecoder {
         mimeType: String,
         trackFormat: MediaFormat,
         progress: DecodeProgressTracker,
+        chunkEmitter: PcmChunkEmitter,
         trackChannelCount: Int,
     ): DecodedPcm? {
         val codec =
@@ -320,7 +574,7 @@ class FileAudioDecoder {
             codec.configure(trackFormat, null, null, 0)
             codec.start()
             started = true
-            return drainDecodedPcm(codec, extractor, progress, trackChannelCount)
+            return drainDecodedPcm(codec, extractor, progress, chunkEmitter, trackChannelCount)
         } finally {
             if (started) {
                 try {
@@ -341,8 +595,13 @@ class FileAudioDecoder {
     private fun decodePassthrough(
         extractor: MediaExtractor,
         progress: DecodeProgressTracker,
+        chunkEmitter: PcmChunkEmitter,
+        trackEncoding: Int?,
         frameBytes: Int,
     ): DecodedPcm {
+        // T15: the passthrough encoding resolves exactly like the final
+        // full-buffer conversion does (track encoding, 16-bit fallback).
+        val chunkEncoding = trackEncoding ?: AudioFormat.ENCODING_PCM_16BIT
         val buffer = ByteBuffer.allocateDirect(PASSTHROUGH_READ_BUFFER_BYTES)
         val chunks = mutableListOf<ByteArray>()
         while (true) {
@@ -355,6 +614,8 @@ class FileAudioDecoder {
             chunks.add(bytes)
             // T14: count decoded PCM frames as they stream out.
             progress.addDecodedSamples(size.toLong() / frameBytes)
+            // T15: emit contract-conforming chunks as the frames stream out.
+            chunkEmitter.onDecodedBytes(bytes, chunkEncoding)
             extractor.advance()
         }
         return DecodedPcm(concatenate(chunks), encodingPcm = null)
@@ -369,6 +630,7 @@ class FileAudioDecoder {
         codec: MediaCodec,
         extractor: MediaExtractor,
         progress: DecodeProgressTracker,
+        chunkEmitter: PcmChunkEmitter,
         trackChannelCount: Int,
     ): DecodedPcm {
         val bufferInfo = MediaCodec.BufferInfo()
@@ -412,6 +674,10 @@ class FileAudioDecoder {
                             val channels = (outputChannelCount ?: trackChannelCount).coerceAtLeast(1)
                             progress.addDecodedSamples(bufferInfo.size.toLong() / (bytesPerSample(encoding) * channels))
                         }
+                        // T15: emit contract-conforming chunks once the output
+                        // encoding is known (same FORMAT_CHANGED-precedes-data
+                        // assumption as the progress counter above).
+                        chunkEmitter.onDecodedBytes(bytes, encoding)
                     }
                     codec.releaseOutputBuffer(outputIndex, false)
                     if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
@@ -509,6 +775,17 @@ class FileAudioDecoder {
          * guarding consumers from per-sample churn on the main thread.
          */
         const val MIN_PROGRESS_EMISSION_INTERVAL_MILLIS = 100L
+
+        /**
+         * Minimum contract-conforming frames (16 kHz mono) per streaming
+         * chunk emitted during file decode (task T15, spec log L31).
+         * 16 000 frames = 1 s of audio — the same cadence as the
+         * simulated-streaming session's incremental decode interval, so
+         * each chunk lands roughly between two partial decodes and the
+         * consumer never sees per-buffer churn. AGENTS.md §3: named
+         * constant, no magic buffer sizes.
+         */
+        const val CHUNK_EMISSION_MIN_FRAMES = 16_000
 
         internal const val TAG = "FileAudioDecoder"
 

@@ -77,6 +77,13 @@ import com.stt.ui.components.VerticalSpacer
  * transcript card — status line + file label, determinate/indeterminate
  * progress ([FileTranscribeProgress]), and a ticking elapsed counter — and
  * the card header no longer claims "Recording" while a file decodes.
+ *
+ * Task T15 (spec log L31 — "¿no puede ir mostrandose según se va
+ * decodificando?"): while a shared/picked file transcribes, the growing
+ * partial transcript now renders inside the transcript card ABOVE the T14
+ * progress block, with the mic live path's styling and caret; the bar +
+ * elapsed keep working below it, and the final transcript + metrics card
+ * take over on completion exactly as before.
  */
 @Composable
 fun RecordingScreen(
@@ -246,8 +253,22 @@ private fun TranscriptBody(state: RecordingUiState) {
     when {
         // T14 (spec log L29): while a shared/picked file decodes, the card
         // shows the active progress state instead of the idle placeholder.
+        // T15 (spec log L31): the growing partial transcript renders ABOVE
+        // the progress block (mic live-path styling + caret), while the
+        // bar/spinner + elapsed keep ticking below it.
         isFileTranscribeProgressVisible(state.phase) -> {
-            FileTranscribeProgress(state)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (isFilePartialTranscriptVisible(state.phase, state.partialText)) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(state.partialText, style = SttType.Transcript, color = SttColors.Text)
+                        if (isFilePartialCaretVisible(state.phase)) CaretGlyph()
+                    }
+                }
+                FileTranscribeProgress(state)
+            }
         }
 
         finalTranscript != null && finalTranscript.text.isNotEmpty() -> {

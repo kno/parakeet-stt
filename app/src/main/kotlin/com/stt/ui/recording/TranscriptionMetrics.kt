@@ -8,9 +8,12 @@ import android.os.Debug
  *
  * - [audioDurationMillis]: length of the transcribed audio (captured bytes
  *   / file PCM decoded to the 16 kHz contract).
- * - [decodeWallMillis]: wall time of the transcription work — for streaming,
- *   from `stop()` (final decode start) to the terminal event; for file
- *   batch, around [com.stt.domain.TranscribeAudioFileUseCase].
+ * - [decodeWallMillis]: wall time of the transcription work — for mic
+ *   streaming, from `stop()` (final decode start) to the terminal event;
+ *   for file transcription (task T15), from the START OF THE FILE DECODE
+ *   to the FINAL transcript event — the whole progressive transcription
+ *   (file decode + incremental partial decodes + final accuracy decode),
+ *   not just the final decode.
  * - [realTimeFactor]: RTF = wall / audio duration; null when the audio
  *   duration is 0 (RTF undefined).
  * - [residentMemoryDeltaKb]: peak RSS delta across the decode, measured via

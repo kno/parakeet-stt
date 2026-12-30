@@ -55,3 +55,49 @@ fun isFileTranscribeProgressVisible(phase: RecordingPhase): Boolean = phase == R
  * decoder already clamps them to 0..1).
  */
 fun decodeProgressOrNull(reportedFraction: Float): Float? = if (reportedFraction >= 0f) reportedFraction else null
+
+/**
+ * File partial-transcript acceptance contract (task T15, spec log L31):
+ * the streaming session's [StreamingEvent.Partial] events update
+ * [RecordingUiState.partialText] only while the imported file is actively
+ * transcribing ([RecordingPhase.TRANSCRIBING_FILE]) — after the terminal
+ * event the state belongs to DONE/ERROR. Mirrors the mic live path's
+ * gating (`isSessionActive || FINALIZING`) in the mic event handler.
+ */
+fun isFilePartialTextAccepted(phase: RecordingPhase): Boolean = phase == RecordingPhase.TRANSCRIBING_FILE
+
+/**
+ * File partial-transcript visibility contract (task T15, spec log L31 —
+ * "¿no puede ir mostrandose según se va decodificando?"): the growing
+ * partial text renders in the transcript card ABOVE the T14 progress block
+ * while the file decodes. Shown only while the phase accepts partial
+ * updates ([isFilePartialTextAccepted]) and there is text to show; every
+ * other phase hides it (the mic live path keeps its own rendering branch).
+ */
+fun isFilePartialTranscriptVisible(
+    phase: RecordingPhase,
+    partialText: String,
+): Boolean = isFilePartialTextAccepted(phase) && partialText.isNotEmpty()
+
+/**
+ * Streaming caret contract for the file path (task T15): the caret follows
+ * the mic live path's behaviour — visible while text is actively being
+ * produced. For the file path that is the whole TRANSCRIBING_FILE phase
+ * (decode + interval partials + final accuracy decode all happen inside
+ * it), matching how the mic path shows the caret throughout RECORDING.
+ */
+fun isFilePartialCaretVisible(phase: RecordingPhase): Boolean = phase == RecordingPhase.TRANSCRIBING_FILE
+
+/**
+ * File-stream finalization ordering contract (task T15): the session's
+ * final accuracy pass ([com.stt.data.engine.SherpaStreamingSession.stop],
+ * which decodes the whole accumulated buffer) may run only after the file
+ * decoded successfully AND every decoded chunk has been fed to the
+ * session. Finalizing early — or after a failed decode — would produce a
+ * final transcript over a partial (or empty) buffer instead of the whole
+ * file.
+ */
+fun shouldFinalizeFileTranscriptionSession(
+    decodeSucceeded: Boolean,
+    allChunksFed: Boolean,
+): Boolean = decodeSucceeded && allChunksFed

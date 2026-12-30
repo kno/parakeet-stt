@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stt.data.audio.AudioCaptureConfig
+import com.stt.data.audio.FileAudioDecodeChunk
 import com.stt.data.audio.FileAudioDecodeError
 import com.stt.data.audio.FileAudioDecodeProgress
 import com.stt.data.audio.FileAudioDecodeResult
@@ -21,6 +22,7 @@ import com.stt.domain.Language
 import com.stt.domain.ModelDownloadError
 import com.stt.domain.ModelDownloadState
 import com.stt.domain.ModelReadiness
+import com.stt.domain.PcmAudio
 import com.stt.domain.PcmAudioContract
 import com.stt.domain.RecordTranscriptionSessionUseCase
 import com.stt.domain.RecordingSession
@@ -28,10 +30,8 @@ import com.stt.domain.RecordingSessionState
 import com.stt.domain.StartLiveTranscriptionUseCase
 import com.stt.domain.StreamingEvent
 import com.stt.domain.StreamingSession
-import com.stt.domain.TranscribeAudioFileUseCase
 import com.stt.domain.Transcript
 import com.stt.domain.TranscriptionError
-import com.stt.domain.TranscriptionResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +68,7 @@ enum class RecordingPhase {
     /** Stopping: the final decode is running. */
     FINALIZING,
 
-    /** An imported file is being decoded + transcribed (batch path). */
+    /** An imported file is being decoded + transcribed progressively (T15). */
     TRANSCRIBING_FILE,
 
     /** A final transcript (and metrics) is displayed. */
@@ -84,9 +85,11 @@ enum class RecordingSource {
 }
 
 /**
- * Recording screen UI state. [partialText] streams during capture;
- * [finalTranscript] + [metrics] appear after finalization; [errorDetail] is
- * a diagnostic (never control flow — AGENTS.md §3).
+ * Recording screen UI state. [partialText] streams during capture AND
+ * during file transcription (task T15): while a shared/picked file decodes,
+ * the streaming session's partial hypotheses grow in the same field the mic
+ * live path uses. [finalTranscript] + [metrics] appear after finalization;
+ * [errorDetail] is a diagnostic (never control flow — AGENTS.md §3).
  *
  * Task T14 (spec log L29) adds the file-transcription activity fields,
  * meaningful only while [phase] is [RecordingPhase.TRANSCRIBING_FILE]:
@@ -113,16 +116,20 @@ data class RecordingUiState(
 /**
  * Orchestrates the recording screen (task T5, S1/S2): live/simulated
  * streaming via [StartLiveTranscriptionUseCase] + [MicRecorder], and the
- * file-batch path (spec log L13) via [FileAudioDecoder] +
- * [TranscribeAudioFileUseCase] — both gated by [EnsureModelReadyUseCase]
- * (AGENTS.md §5: never transcribe against a non-active model) and persisted
- * through [RecordTranscriptionSessionUseCase].
+ * file-import path (spec log L13) via [FileAudioDecoder] — progressive
+ * since task T15 (spec log L31): decoded PCM chunks feed a simulated-
+ * streaming session (the same engine port as the mic path), so partial
+ * transcripts appear WHILE the file decodes. Both paths are gated by
+ * [EnsureModelReadyUseCase] (AGENTS.md §5: never transcribe against a
+ * non-active model) and persisted through [RecordTranscriptionSessionUseCase].
  *
  * Spike deviations (documented):
  * - Finalization calls [SherpaStreamingSession.stop], a data-layer extension
  *   the T4 KDoc explicitly reserves for callers that need
  *   [StreamingEvent.Final] (the domain port only cancels); `:domain` stays
- *   untouched per the T5 constraint.
+ *   untouched per the T5 constraint. The file path uses the same mechanism
+ *   (T15): its final accuracy pass is the session's `stop()` over the
+ *   fully-fed buffer, replacing the old single offline batch decode.
  * - History persistence uses an in-memory [com.stt.domain.TranscriptionHistoryRepository]
  *   binding (no Room implementation exists yet); the session id carries a
  *   `file-`/`mic-` prefix as the source convention because the domain
@@ -138,7 +145,6 @@ class RecordingViewModel
     constructor(
         private val ensureModelReady: EnsureModelReadyUseCase,
         private val startLiveTranscription: StartLiveTranscriptionUseCase,
-        private val transcribeAudioFile: TranscribeAudioFileUseCase,
         private val recordTranscriptionSession: RecordTranscriptionSessionUseCase,
         private val micRecorder: MicRecorder,
         @ApplicationContext private val context: Context,
@@ -237,10 +243,10 @@ class RecordingViewModel
         }
 
         /**
-         * File-import path (spec log L13): decodes the picked file to the
-         * 16 kHz mono contract and routes it through the domain batch path
-         * ([TranscribeAudioFileUseCase], already gated by
-         * [EnsureModelReadyUseCase] — re-checked here).
+         * File-import entry point (spec log L13): re-checks model readiness
+         * (AGENTS.md §5) and hands the picked file to [transcribeFile],
+         * which decodes it progressively into a streaming session (task
+         * T15).
          */
         fun onAudioFilePicked(uri: Uri) {
             val phase = _state.value.phase
@@ -338,6 +344,28 @@ class RecordingViewModel
             session.acceptAudio(chunk)
         }
 
+        /**
+         * File-import path (spec log L13), progressive since task T15
+         * (spec log L31): decodes the picked file to the 16 kHz mono
+         * contract while feeding each decoded chunk into a simulated-
+         * streaming session — the same engine port ([StartLiveTranscriptionUseCase])
+         * the mic live path uses — so the session's interval decodes emit
+         * [StreamingEvent.Partial] hypotheses that grow in the transcript
+         * card while the file still decodes. When decoding completes, every
+         * chunk has been fed (the feeder drains the channel before
+         * finalization) and [SherpaStreamingSession.stop] runs the final
+         * accuracy pass over the whole accumulated buffer; its
+         * [StreamingEvent.Final] completes the session exactly like the mic
+         * path. Model readiness was re-checked in [onAudioFilePicked] before
+         * this runs (AGENTS.md §5).
+         *
+         * Metrics definition (T15): wall time runs from the START OF THE
+         * FILE DECODE to the FINAL transcript event — the whole progressive
+         * transcription (file decode + incremental partial decodes + final
+         * accuracy decode), not just the final decode. Audio duration, RTF,
+         * and the RSS delta keep their established meanings
+         * ([TranscriptionMetrics]).
+         */
         private suspend fun transcribeFile(uri: Uri) {
             // T14: best-effort file label for the status line (null when the
             // provider does not expose a display name — the plain status line
@@ -346,39 +374,109 @@ class RecordingViewModel
             _state.update { it.copy(fileLabel = label) }
             decodeTimer.startNewSession()
             launchDecodeTickerLoop()
-            when (
+
+            // T15 metrics baseline: wall time starts with the decode; RSS is
+            // sampled before any decode allocation.
+            val wallStartElapsedMillis = SystemClock.elapsedRealtime()
+            residentKbBeforeDecode = MemorySampler.sampleResidentKb()
+            val language = _state.value.language
+
+            // T15 (spec log L31): the file path streams into a session instead
+            // of decoding once at the end — the mic path's machinery, reused.
+            val session = startLiveTranscription(language)
+            activeSession = session
+            val decodedAudioBytes = AtomicLong()
+
+            // Decoded chunks flow decoder (IO thread) → channel → ordered
+            // feeder → session.acceptAudio. The channel closes when decoding
+            // ends; the feeder must drain it fully before the session
+            // finalizes, so the final accuracy pass always covers the whole
+            // file. UNLIMITED + trySend: emission never blocks or fails.
+            val chunkChannel = Channel<PcmAudio>(Channel.UNLIMITED)
+            val feederJob =
+                viewModelScope.launch(ioDispatcher) {
+                    for (chunk in chunkChannel) {
+                        session.acceptAudio(chunk)
+                    }
+                }
+            eventsJob?.cancel()
+            eventsJob =
+                viewModelScope.launch {
+                    session.events.collect { event ->
+                        when (event) {
+                            is StreamingEvent.Partial -> {
+                                if (isFilePartialTextAccepted(_state.value.phase)) {
+                                    _state.update { it.copy(partialText = event.text) }
+                                }
+                            }
+
+                            is StreamingEvent.Final -> {
+                                completeSession(
+                                    transcript = event.transcript,
+                                    audioDurationMillis =
+                                        AudioCaptureConfig.capturedDurationMillis(decodedAudioBytes.get().toInt()),
+                                    wallMillis = SystemClock.elapsedRealtime() - wallStartElapsedMillis,
+                                    source = RecordingSource.FILE,
+                                )
+                            }
+
+                            is StreamingEvent.Failed -> {
+                                fail(stringResourcelessTranscriptionError(event.error))
+                            }
+                        }
+                    }
+                }
+
+            var decodeSucceeded = false
+            try {
                 val decoded =
                     fileAudioDecoder.decode(
                         context,
                         uri,
                         ioDispatcher,
                         progress = FileAudioDecodeProgress(::onDecodeProgress),
+                        chunk =
+                            FileAudioDecodeChunk { chunk ->
+                                chunkChannel.trySend(chunk)
+                            },
                     )
-            ) {
-                is FileAudioDecodeResult.Failure -> {
-                    fail(stringResourcelessFileError(decoded.error))
-                }
+                when (decoded) {
+                    is FileAudioDecodeResult.Failure -> {
+                        fail(stringResourcelessFileError(decoded.error))
+                    }
 
-                is FileAudioDecodeResult.Success -> {
-                    residentKbBeforeDecode = MemorySampler.sampleResidentKb()
-                    val decodeStart = SystemClock.elapsedRealtime()
-                    when (val result = transcribeAudioFile(decoded.audio, _state.value.language)) {
-                        is TranscriptionResult.Failure -> {
-                            fail(stringResourcelessTranscriptionError(result.error))
-                        }
-
-                        is TranscriptionResult.Success -> {
-                            val wallMillis = SystemClock.elapsedRealtime() - decodeStart
-                            completeSession(
-                                transcript = result.transcript,
-                                audioDurationMillis =
-                                    AudioCaptureConfig.capturedDurationMillis(decoded.audio.bytes.size),
-                                wallMillis = wallMillis,
-                                source = RecordingSource.FILE,
-                            )
-                        }
+                    is FileAudioDecodeResult.Success -> {
+                        decodedAudioBytes.set(
+                            decoded.audio.bytes.size
+                                .toLong(),
+                        )
+                        decodeSucceeded = true
                     }
                 }
+            } finally {
+                // Idempotent: the success path closes before joining the
+                // feeder; cancellation paths close here so the feeder and the
+                // session never orphan (AGENTS.md §3: scopes owned and
+                // cancelled by their components).
+                chunkChannel.close()
+            }
+            feederJob.join()
+            // T15 ordering contract: the final accuracy pass runs only after
+            // the whole file decoded successfully AND every chunk reached the
+            // session ([shouldFinalizeFileTranscriptionSession]).
+            if (shouldFinalizeFileTranscriptionSession(decodeSucceeded, feederJob.isCompleted)) {
+                val finalizable = session as? SherpaStreamingSession
+                if (finalizable != null) {
+                    finalizable.stop() // → StreamingEvent.Final → completeSession
+                } else {
+                    session.cancel()
+                    fail(ERROR_NO_FINALIZE_DETAIL)
+                }
+            } else {
+                // Decode failed or the feeder was torn down: end the session
+                // with no terminal event. fail() already released resources on
+                // the failure path; cancel() is idempotent.
+                session.cancel()
             }
         }
 
