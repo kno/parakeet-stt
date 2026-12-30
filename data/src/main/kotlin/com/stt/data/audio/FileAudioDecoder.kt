@@ -67,9 +67,12 @@ fun interface FileAudioDecodeProgress {
  * Callbacks run on the decode dispatcher thread while [decode] is in
  * flight; implementations must be thread-safe and must not block (the
  * presentation layer bridges them into a streaming session via a channel).
- * Emission requires the decoded PCM encoding to be known — the codec path
- * relies on MediaCodec's FORMAT_CHANGED event preceding every data buffer
- * (the same assumption the T14 progress counter makes).
+ * Emission resolves the decoded PCM encoding per buffer: codec output
+ * formats may omit KEY_PCM_ENCODING (task T16), in which case the emitter
+ * falls back through the same chain the final full-buffer conversion uses
+ * (the codec path: MediaCodec's FORMAT_CHANGED event precedes every data
+ * buffer; passthrough path: the track encoding, defaulting to 16-bit —
+ * the same resolution as the final full-buffer conversion).
  */
 fun interface FileAudioDecodeChunk {
     /** Called once per decoded chunk, in stream order. */
@@ -330,10 +333,11 @@ internal class PcmChunkStreamConverter(
 /**
  * Routes decoded PCM buffers into contract-conforming [FileAudioDecodeChunk]
  * emissions (task T15). Owns the lazily-created [PcmChunkStreamConverter]
- * and the encoding gate: chunks convert only once the decoded PCM encoding
- * is known (codec path: MediaCodec's FORMAT_CHANGED precedes every data
- * buffer; passthrough path: the track encoding, defaulting to 16-bit —
- * the same resolution as the final full-buffer conversion).
+ * and the encoding resolution: a buffer's encoding comes from the decoder
+ * (codec path: MediaCodec's FORMAT_CHANGED precedes every data buffer;
+ * passthrough path: the track encoding), and a null encoding resolves
+ * through [fallbackEncodingPcm] (task T16, spec log L33 — codec output
+ * formats may omit KEY_PCM_ENCODING).
  *
  * No-op when no sink was supplied, so [FileAudioDecoder.decode] callers
  * that do not stream pay nothing.
@@ -342,27 +346,40 @@ internal class PcmChunkEmitter(
     private val sink: FileAudioDecodeChunk?,
     private val inputSampleRate: Int,
     private val inputChannelCount: Int,
+    /**
+     * PCM encoding resolved when a decoded buffer arrives without an
+     * explicit one (task T16, spec log L33): a codec output format may
+     * omit KEY_PCM_ENCODING (observed with c2.android.aac.decoder on
+     * device), and silently skipping those buffers left the streaming
+     * session's buffer EMPTY — the file "completed" with an empty final
+     * transcript. Defaults to 16-bit, the same last resort the final
+     * full-buffer conversion applies; callers that know a better
+     * fallback (the track encoding) pass it, so streamed chunks resolve
+     * through exactly the chain the final conversion uses and stay
+     * byte-identical to it.
+     */
+    private val fallbackEncodingPcm: Int = AudioFormat.ENCODING_PCM_16BIT,
 ) {
     private var converter: PcmChunkStreamConverter? = null
 
     /**
-     * Feeds one decoded buffer. [encodingPcm] null means the output
-     * encoding is not known yet — the buffer cannot be converted and is
-     * skipped (never precedes data on the codec path; see
-     * [FileAudioDecodeChunk] KDoc).
+     * Feeds one decoded buffer. [encodingPcm] null means the decoder did
+     * not publish an encoding for this buffer — it resolves to
+     * [fallbackEncodingPcm] (T16) instead of dropping the buffer.
      */
     fun onDecodedBytes(
         bytes: ByteArray,
         encodingPcm: Int?,
     ) {
         val target = sink ?: return
-        if (bytes.isEmpty() || encodingPcm == null) return
+        if (bytes.isEmpty()) return
+        val encoding = encodingPcm ?: fallbackEncodingPcm
         val active =
             converter
                 ?: PcmChunkStreamConverter(
                     inputSampleRate = inputSampleRate,
                     inputChannelCount = inputChannelCount,
-                    sixteenBit = encodingPcm == AudioFormat.ENCODING_PCM_16BIT,
+                    sixteenBit = encoding == AudioFormat.ENCODING_PCM_16BIT,
                     minChunkFrames = FileAudioDecoder.CHUNK_EMISSION_MIN_FRAMES,
                 ).also { converter = it }
         active.addBytes(bytes) { chunk -> target.onChunk(chunk) }
@@ -504,11 +521,21 @@ class FileAudioDecoder {
                 )
 
             // T15: streaming chunk emission — no-op when no sink was supplied.
-            val chunkEmitter = PcmChunkEmitter(chunk, sampleRate, channelCount)
+            // T16: the track encoding is the fallback when the codec output
+            // format omits KEY_PCM_ENCODING, mirroring the final
+            // full-buffer conversion's resolution chain (codec output →
+            // track → 16-bit) so streamed chunks stay byte-identical to it.
+            val chunkEmitter =
+                PcmChunkEmitter(
+                    chunk,
+                    sampleRate,
+                    channelCount,
+                    fallbackEncodingPcm = trackEncoding ?: AudioFormat.ENCODING_PCM_16BIT,
+                )
 
             val decoded =
                 try {
-                    decodeWithCodec(extractor, mimeType, trackFormat, tracker, chunkEmitter, channelCount)
+                    decodeWithCodec(extractor, mimeType, trackFormat, tracker, chunkEmitter, trackEncoding, channelCount)
                         ?: decodePassthrough( // PCM tracks (e.g. wav) have no decoder
                             extractor,
                             tracker,
@@ -561,6 +588,7 @@ class FileAudioDecoder {
         trackFormat: MediaFormat,
         progress: DecodeProgressTracker,
         chunkEmitter: PcmChunkEmitter,
+        trackEncoding: Int?,
         trackChannelCount: Int,
     ): DecodedPcm? {
         val codec =
@@ -574,7 +602,7 @@ class FileAudioDecoder {
             codec.configure(trackFormat, null, null, 0)
             codec.start()
             started = true
-            return drainDecodedPcm(codec, extractor, progress, chunkEmitter, trackChannelCount)
+            return drainDecodedPcm(codec, extractor, progress, chunkEmitter, trackEncoding, trackChannelCount)
         } finally {
             if (started) {
                 try {
@@ -631,6 +659,7 @@ class FileAudioDecoder {
         extractor: MediaExtractor,
         progress: DecodeProgressTracker,
         chunkEmitter: PcmChunkEmitter,
+        trackEncoding: Int?,
         trackChannelCount: Int,
     ): DecodedPcm {
         val bufferInfo = MediaCodec.BufferInfo()
@@ -667,17 +696,21 @@ class FileAudioDecoder {
                         val bytes = ByteArray(bufferInfo.size)
                         outputBuffer.get(bytes)
                         chunks.add(bytes)
-                        // T14: count decoded frames once the output PCM format
-                        // is known (the format-changed event precedes data).
-                        val encoding = outputEncoding
-                        if (encoding != null) {
-                            val channels = (outputChannelCount ?: trackChannelCount).coerceAtLeast(1)
-                            progress.addDecodedSamples(bufferInfo.size.toLong() / (bytesPerSample(encoding) * channels))
-                        }
-                        // T15: emit contract-conforming chunks once the output
-                        // encoding is known (same FORMAT_CHANGED-precedes-data
-                        // assumption as the progress counter above).
-                        chunkEmitter.onDecodedBytes(bytes, encoding)
+                        // T14: count decoded frames as they stream out.
+                        // T16 (spec log L33): count even when the codec
+                        // output format omits KEY_PCM_ENCODING — the
+                        // track-encoding fallback mirrors the conversion
+                        // chain (bytesPerSample's 16-bit last resort
+                        // matches it), so progress no longer silently
+                        // stalls on those codecs.
+                        val channels = (outputChannelCount ?: trackChannelCount).coerceAtLeast(1)
+                        progress.addDecodedSamples(
+                            bufferInfo.size.toLong() / (bytesPerSample(outputEncoding ?: trackEncoding) * channels),
+                        )
+                        // T15: emit contract-conforming chunks as the frames
+                        // stream out; the emitter resolves a missing encoding
+                        // through the same fallback chain (T16).
+                        chunkEmitter.onDecodedBytes(bytes, outputEncoding)
                     }
                     codec.releaseOutputBuffer(outputIndex, false)
                     if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
@@ -726,8 +759,13 @@ class FileAudioDecoder {
         channelCount: Int,
     ): Int = bytesPerSample(pcmEncoding ?: AudioFormat.ENCODING_PCM_16BIT) * channelCount
 
-    /** Bytes per sample for the PCM encodings the progress counter handles. */
-    private fun bytesPerSample(pcmEncoding: Int): Int =
+    /**
+     * Bytes per sample for the PCM encodings the progress counter handles;
+     * an unresolved encoding (null — the codec output format omitted it and
+     * no track fallback exists) counts as 16-bit, the same last resort the
+     * conversion chain applies (T16).
+     */
+    private fun bytesPerSample(pcmEncoding: Int?): Int =
         when (pcmEncoding) {
             AudioFormat.ENCODING_PCM_8BIT -> BYTES_PER_SAMPLE_8BIT
             AudioFormat.ENCODING_PCM_FLOAT -> BYTES_PER_SAMPLE_FLOAT

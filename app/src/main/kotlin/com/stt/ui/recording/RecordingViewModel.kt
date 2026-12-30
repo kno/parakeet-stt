@@ -367,6 +367,10 @@ class RecordingViewModel
          * ([TranscriptionMetrics]).
          */
         private suspend fun transcribeFile(uri: Uri) {
+            // T16 (spec log L33): phase-transition visibility — the file
+            // path's entry point, so logcat brackets the whole progressive
+            // run (start → feed complete → final → metrics).
+            Log.i(TAG, "file transcription start: phase=TRANSCRIBING_FILE")
             // T14: best-effort file label for the status line (null when the
             // provider does not expose a display name — the plain status line
             // stands alone).
@@ -386,6 +390,12 @@ class RecordingViewModel
             val session = startLiveTranscription(language)
             activeSession = session
             val decodedAudioBytes = AtomicLong()
+            // T16 (spec log L33) completion diagnostics: chunks fed into the
+            // session and the contract frames they carry, logged at feed
+            // completion and alongside the FINAL transcript length, so an
+            // empty transcript on a "completed" run is visible in logcat.
+            val chunksFed = AtomicLong()
+            val framesFed = AtomicLong()
 
             // Decoded chunks flow decoder (IO thread) → channel → ordered
             // feeder → session.acceptAudio. The channel closes when decoding
@@ -397,7 +407,10 @@ class RecordingViewModel
                 viewModelScope.launch(ioDispatcher) {
                     for (chunk in chunkChannel) {
                         session.acceptAudio(chunk)
+                        chunksFed.incrementAndGet()
+                        framesFed.addAndGet(AudioCaptureConfig.capturedSamples(chunk.bytes.size).toLong())
                     }
+                    Log.i(TAG, "file chunk feed complete: chunks=${chunksFed.get()} frames=${framesFed.get()}")
                 }
             eventsJob?.cancel()
             eventsJob =
@@ -411,10 +424,22 @@ class RecordingViewModel
                             }
 
                             is StreamingEvent.Final -> {
+                                val audioDurationMillis =
+                                    AudioCaptureConfig.capturedDurationMillis(decodedAudioBytes.get().toInt())
+                                // T16 (spec log L33): chunks fed vs frames decoded
+                                // and the FINAL transcript length — an empty final
+                                // over a non-zero feed (or a zero feed) is the
+                                // exact signature of the field failure this
+                                // logging exists to expose.
+                                Log.i(
+                                    TAG,
+                                    "file transcription final: chunksFed=${chunksFed.get()} " +
+                                        "framesFed=${framesFed.get()} audioMs=$audioDurationMillis " +
+                                        "finalTextLength=${event.transcript.text.length}",
+                                )
                                 completeSession(
                                     transcript = event.transcript,
-                                    audioDurationMillis =
-                                        AudioCaptureConfig.capturedDurationMillis(decodedAudioBytes.get().toInt()),
+                                    audioDurationMillis = audioDurationMillis,
                                     wallMillis = SystemClock.elapsedRealtime() - wallStartElapsedMillis,
                                     source = RecordingSource.FILE,
                                 )
@@ -451,6 +476,11 @@ class RecordingViewModel
                                 .toLong(),
                         )
                         decodeSucceeded = true
+                        Log.i(
+                            TAG,
+                            "file decode complete: audioMs=" +
+                                AudioCaptureConfig.capturedDurationMillis(decoded.audio.bytes.size),
+                        )
                     }
                 }
             } finally {
