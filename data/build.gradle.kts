@@ -322,6 +322,18 @@ dependencies {
     // with the existing graph.
     implementation(libs.androidx.work.runtime.ktx)
 
+    // Room persistence (follow-up F2): persistent transcription history behind
+    // the domain TranscriptionHistoryRepository port. room-runtime alone is
+    // sufficient — since the 2.7.x line it bundles all coroutines/Flow DAO
+    // support (suspend + Flow queries, InvalidationTracker); the room-ktx 2.8.5
+    // artifact ships an empty classes.jar (0 classes, verified by AAR
+    // inspection), so it is deliberately not added. The compiler runs through
+    // the KSP plugin already applied to this module; Room 2.8.5 requires KSP
+    // symbol-processing-api >= 2.0.10-1.0.24 (verified via its Gradle module
+    // metadata), satisfied by the catalog's ksp pin.
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
+
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

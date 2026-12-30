@@ -26,6 +26,7 @@ androidxActivityCompose = "1.13.1" # minCompileSdk=36; floors: core-ktx 1.18.0, 
 composeBom = "2026.06.01" # manages compose 1.11.4 + material3 1.4.0 (both minCompileSdk=35)
 coroutines = "1.11.0"
 androidxWorkManager = "2.12.0" # newest stable whose aar-metadata minCompileSdk <= 36 (verified: work-runtime 2.12.0 declares minCompileSdk=35). CoroutineWorker and the Flow-based WorkManager APIs ship in work-runtime itself; the -ktx coordinate is the canonical entry point.
+androidxRoom = "2.8.5" # Room persistence (follow-up F2: persistent transcription history in :data). Current stable per the dl.google.com maven-metadata; satisfies this catalog's pinning rule — room-runtime-android 2.8.5 aar-metadata declares minCompileSdk=34 (<= 36) and minAndroidGradlePluginVersion=8.1.1. room-compiler 2.8.5 Gradle module metadata requires KSP symbol-processing-api >= 2.0.10-1.0.24, satisfied by the ksp pin above. room-ktx is deliberately NOT in the catalog: the 2.8.5 AAR ships an empty classes.jar (0 classes — all coroutines/Flow DAO support merged into room-runtime in the 2.7.x line, verified by AAR inspection).
 
 # Test tooling (AGENTS.md §4)
 junit = "4.13.2"
@@ -64,6 +65,11 @@ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 
 # WorkManager (task T3: WorkManager-driven model download with resume + exponential backoff)
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "androidxWorkManager" }
+
+# Room (follow-up F2: persistent transcription history). Runtime only — see the
+# androidxRoom version note: room-ktx is an empty artifact since the 2.7.x merge.
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "androidxRoom" }
+androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "androidxRoom" }
 
 # Test tooling
 junit = { group = "junit", name = "junit", version.ref = "junit" }
