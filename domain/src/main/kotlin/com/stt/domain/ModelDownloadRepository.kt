@@ -3,9 +3,10 @@ package com.stt.domain
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Port for the model download lifecycle. Implemented in `:data` (task T3)
- * on WorkManager with resume support and observable progress (AGENTS.md §5);
- * no WorkManager or network type crosses this boundary.
+ * Port for the model lifecycle: download lifecycle plus deletion. Implemented
+ * in `:data` (task T3) on WorkManager with resume support and observable
+ * progress (AGENTS.md §5); no WorkManager or network type crosses this
+ * boundary.
  */
 interface ModelDownloadRepository {
     /**
@@ -22,4 +23,23 @@ interface ModelDownloadRepository {
      * while a download is already in flight must not start a second one.
      */
     suspend fun startDownload(asset: ModelAsset)
+
+    /**
+     * Deletes the installed model from the store: removes the active
+     * versioned directory (recursive), the activation manifest, and any
+     * quarantine entries, and republishes the state as
+     * [ModelDownloadState.Missing] (AGENTS.md §5).
+     *
+     * Idempotent by contract: when no model is active — no parsable
+     * manifest, including a corrupt one whose garbage is cleaned up — the
+     * outcome is [ModelDeletionResult.NotFound], not an error.
+     *
+     * On storage failure the outcome is [ModelDeletionResult.Failed] with
+     * a typed reason and the observable state becomes
+     * [ModelDownloadState.Failed] — never silently
+     * [ModelDownloadState.Missing] while files may remain. The activation
+     * manifest is removed last, so a retry can always re-resolve the
+     * version directory.
+     */
+    suspend fun deleteActiveModel(): ModelDeletionResult
 }

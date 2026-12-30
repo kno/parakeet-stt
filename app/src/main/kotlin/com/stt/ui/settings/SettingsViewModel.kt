@@ -3,23 +3,18 @@ package com.stt.ui.settings
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.stt.data.download.ActiveManifestRead
-import com.stt.data.download.IoDispatcher
-import com.stt.data.download.ModelDirectories
-import com.stt.data.download.ModelDownloadStateStore
-import com.stt.data.download.ModelManifestStore
 import com.stt.data.download.ParakeetModelCatalog
+import com.stt.domain.DeleteModelUseCase
+import com.stt.domain.ModelDeletionResult
 import com.stt.domain.ModelDownloadRepository
 import com.stt.domain.ModelDownloadState
 import com.stt.domain.ObserveModelDownloadStateUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -34,15 +29,14 @@ data class SettingsUiState(
 /**
  * Drives the Settings screen: model version/size display (pinned catalog
  * metadata), "Check for updates" (re-download via the repository port), and
- * "Delete model" (with UI confirmation).
+ * "Delete model" (with UI confirmation) via [DeleteModelUseCase].
  *
- * Spike deviation (documented): the domain has no delete port and `:domain`
- * is frozen for T5, so deletion reaches directly into the `:data` storage
- * layout ([ModelDirectories] + [ModelManifestStore] + [ModelDownloadStateStore])
- * — removing the activation manifest, the versioned model directory, and
- * any staging directory, then republishing [ModelDownloadState.Missing] so
- * the UI routes back to the download flow. A proper domain-level delete
- * operation belongs to a later task.
+ * Follow-up F3: deletion goes through the domain delete port — the use case
+ * and the `:data` implementation own the removal (version directory +
+ * manifest + quarantine, IO dispatching) and republish
+ * [ModelDownloadState.Missing], which this ViewModel already observes, so
+ * the screen routes back to the download flow automatically;
+ * [SettingsUiState.deleteCompleted] adds the confirmation note.
  */
 @HiltViewModel
 class SettingsViewModel
@@ -50,10 +44,7 @@ class SettingsViewModel
     constructor(
         private val observeModelDownloadState: ObserveModelDownloadStateUseCase,
         private val modelDownloadRepository: ModelDownloadRepository,
-        private val directories: ModelDirectories,
-        private val manifestStore: ModelManifestStore,
-        private val stateStore: ModelDownloadStateStore,
-        @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+        private val deleteModelUseCase: DeleteModelUseCase,
     ) : ViewModel() {
         private val _state = MutableStateFlow(SettingsUiState())
         val state: StateFlow<SettingsUiState> = _state.asStateFlow()
@@ -83,41 +74,28 @@ class SettingsViewModel
         }
 
         /**
-         * Deletes the installed model (manifest + versioned directory +
-         * staging), then republishes [ModelDownloadState.Missing]. Runs on
-         * the IO dispatcher (deleting ~641 MB of files is blocking work —
-         * AGENTS.md §6).
+         * Deletes the installed model through [DeleteModelUseCase] (follow-up
+         * F3). The port implementation runs the blocking deletion on the IO
+         * dispatcher and republishes [ModelDownloadState.Missing] (or
+         * [ModelDownloadState.Failed] with a typed reason on storage
+         * failure); this ViewModel only observes the outcome.
          */
         fun deleteModel() {
             viewModelScope.launch {
-                withContext(ioDispatcher) {
-                    val version =
-                        (manifestStore.readActive() as? ActiveManifestRead.Found)?.manifest?.version
-                    if (version != null) {
-                        deleteDirectoryQuietly(directories.versionDirectory(version))
-                        deleteDirectoryQuietly(directories.stagingDirectory(version))
+                when (val result = deleteModelUseCase()) {
+                    ModelDeletionResult.Deleted -> {
+                        _state.update { it.copy(deleteCompleted = true) }
+                        Log.i(TAG, "model deleted; state republished as Missing")
                     }
-                    // Best-effort: an orphaned catalog version directory with
-                    // no manifest (corrupt/absent manifest) still gets removed.
-                    deleteDirectoryQuietly(
-                        try {
-                            directories.versionDirectory(ParakeetModelCatalog.MODEL_VERSION)
-                        } catch (unsafeVersion: IllegalArgumentException) {
-                            null
-                        },
-                    )
-                    directories.activeManifestFile.delete()
-                    stateStore.update(ModelDownloadState.Missing)
-                    Log.i(TAG, "model deleted; state republished as Missing")
-                }
-                _state.update { it.copy(deleteCompleted = true) }
-            }
-        }
 
-        private fun deleteDirectoryQuietly(directory: java.io.File?) {
-            if (directory == null) return
-            if (directory.exists() && !directory.deleteRecursively()) {
-                Log.w(TAG, "could not fully delete ${directory.path}")
+                    ModelDeletionResult.NotFound -> {
+                        Log.i(TAG, "no active model to delete; state is Missing")
+                    }
+
+                    is ModelDeletionResult.Failed -> {
+                        Log.w(TAG, "model deletion failed: ${result.reason}")
+                    }
+                }
             }
         }
 

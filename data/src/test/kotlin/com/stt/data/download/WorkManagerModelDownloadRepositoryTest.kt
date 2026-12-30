@@ -3,6 +3,7 @@ package com.stt.data.download
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.stt.domain.ModelAsset
+import com.stt.domain.ModelDeletionResult
 import com.stt.domain.ModelDownloadError
 import com.stt.domain.ModelDownloadState
 import com.stt.domain.ModelFileEntry
@@ -19,8 +20,9 @@ import java.security.MessageDigest
 
 /**
  * JVM tests for the repository port implementation: startup integrity
- * routing (AGENTS.md §5) and the start/resume guard. Uses a fake scheduler,
- * fake state, and temp dirs — no WorkManager, no network (AGENTS.md §4).
+ * routing (AGENTS.md §5), the start/resume guard, and delete-model
+ * delegation (follow-up F3). Uses a fake scheduler, fake state, and temp
+ * dirs — no WorkManager, no network (AGENTS.md §4).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkManagerModelDownloadRepositoryTest {
@@ -59,7 +61,8 @@ class WorkManagerModelDownloadRepositoryTest {
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,
     ): WorkManagerModelDownloadRepository {
         val checker = StartupIntegrityChecker(f.manifestStore, f.directories, dispatcher)
-        return WorkManagerModelDownloadRepository(f.scheduler, f.stateStore, checker, dispatcher)
+        val deleter = ModelStoreDeleter(f.directories, f.manifestStore, f.stateStore, dispatcher)
+        return WorkManagerModelDownloadRepository(f.scheduler, f.stateStore, checker, deleter, dispatcher)
     }
 
     @Test
@@ -163,6 +166,35 @@ class WorkManagerModelDownloadRepositoryTest {
             repository.startDownload(testAsset)
 
             assertThat(f.scheduler.enqueued).containsExactly(testAsset)
+        }
+
+    @Test
+    fun deleteActiveModel_removesActivatedModel_andRepublishesMissing() =
+        runTest {
+            val f = fixture()
+            activateManifest(f, version = "revision-1", content = "model-bytes".toByteArray())
+            val repository = repository(f, StandardTestDispatcher(testScheduler))
+            advanceUntilIdle()
+
+            val result = repository.deleteActiveModel()
+
+            assertThat(result).isEqualTo(ModelDeletionResult.Deleted)
+            assertThat(f.stateStore.current()).isEqualTo(ModelDownloadState.Missing)
+            assertThat(f.directories.versionDirectory("revision-1").exists()).isFalse()
+            assertThat(f.directories.activeManifestFile.exists()).isFalse()
+        }
+
+    @Test
+    fun deleteActiveModel_noManifestOnDisk_returnsNotFound() =
+        runTest {
+            val f = fixture()
+            val repository = repository(f, StandardTestDispatcher(testScheduler))
+            advanceUntilIdle()
+
+            val result = repository.deleteActiveModel()
+
+            assertThat(result).isEqualTo(ModelDeletionResult.NotFound)
+            assertThat(f.stateStore.current()).isEqualTo(ModelDownloadState.Missing)
         }
 
     private fun activateManifest(

@@ -68,6 +68,25 @@ class ModelManifestStore(
         }
     }
 
+    /**
+     * Deletes the active manifest from disk (follow-up F3: model deletion).
+     *
+     * @return true when a manifest existed and was deleted, false when no
+     *   manifest was present (idempotent no-op).
+     * @throws IOException when a manifest exists but could not be deleted
+     *   (for example the containing directory is not writable) — callers
+     *   report a typed failure instead of treating it as "already gone".
+     */
+    @Throws(IOException::class)
+    fun deleteActive(): Boolean {
+        val file = directories.activeManifestFile
+        if (!file.exists()) return false
+        if (!file.delete()) {
+            throw IOException("active manifest could not be deleted: ${file.path}")
+        }
+        return true
+    }
+
     private companion object {
         const val TEMP_FILE_SUFFIX = ".tmp"
     }

@@ -67,6 +67,15 @@ object ModelDownloadModule {
 
     @Provides
     @Singleton
+    fun provideModelStoreDeleter(
+        directories: ModelDirectories,
+        manifestStore: ModelManifestStore,
+        stateStore: ModelDownloadStateStore,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): ModelStoreDeleter = ModelStoreDeleter(directories, manifestStore, stateStore, ioDispatcher)
+
+    @Provides
+    @Singleton
     fun provideModelDownloadPipeline(
         httpSource: ModelHttpSource,
         manifestStore: ModelManifestStore,
@@ -87,6 +96,8 @@ object ModelDownloadModule {
         scheduler: ModelDownloadScheduler,
         stateStore: ModelDownloadStateStore,
         integrityChecker: StartupIntegrityChecker,
+        modelStoreDeleter: ModelStoreDeleter,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): ModelDownloadRepository = WorkManagerModelDownloadRepository(scheduler, stateStore, integrityChecker, ioDispatcher)
+    ): ModelDownloadRepository =
+        WorkManagerModelDownloadRepository(scheduler, stateStore, integrityChecker, modelStoreDeleter, ioDispatcher)
 }

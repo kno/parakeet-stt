@@ -8,6 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.stt.domain.ModelAsset
+import com.stt.domain.ModelDeletionResult
 import com.stt.domain.ModelDownloadRepository
 import com.stt.domain.ModelDownloadState
 import kotlinx.coroutines.CoroutineDispatcher
@@ -90,7 +91,8 @@ class WorkManagerDownloadScheduler(
 
 /**
  * Implementation of the domain [ModelDownloadRepository] port: state
- * observation plus start/resume of the download.
+ * observation, start/resume of the download, and deletion (delegated to
+ * [ModelStoreDeleter], which owns the on-disk removal semantics).
  *
  * On construction it runs the startup integrity check once (AGENTS.md §5)
  * on the injected IO dispatcher, so the first state observed is the truth
@@ -110,6 +112,7 @@ class WorkManagerModelDownloadRepository(
     private val scheduler: ModelDownloadScheduler,
     private val stateStore: ModelDownloadStateStore,
     private val integrityChecker: StartupIntegrityChecker,
+    private val modelStoreDeleter: ModelStoreDeleter,
     ioDispatcher: CoroutineDispatcher,
 ) : ModelDownloadRepository {
     // Process-lifetime scope owned by this singleton (AGENTS.md §3: no
@@ -127,4 +130,6 @@ class WorkManagerModelDownloadRepository(
         if (scheduler.isDownloadInProgress(asset)) return
         scheduler.enqueueDownload(asset)
     }
+
+    override suspend fun deleteActiveModel(): ModelDeletionResult = modelStoreDeleter.delete()
 }

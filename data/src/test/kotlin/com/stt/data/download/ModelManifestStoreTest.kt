@@ -73,4 +73,23 @@ class ModelManifestStoreTest {
         val leftovers = modelsRoot.listFiles { file -> file.name.endsWith(".tmp") }
         assertThat(leftovers).isEmpty()
     }
+
+    @Test
+    fun deleteActive_manifestPresent_removesIt() {
+        val f = fixture()
+        f.store.writeActive(manifest)
+
+        val deleted = f.store.deleteActive()
+
+        assertThat(deleted).isTrue()
+        assertThat(f.store.readActive()).isEqualTo(ActiveManifestRead.Absent)
+        assertThat(f.directories.activeManifestFile.exists()).isFalse()
+    }
+
+    @Test
+    fun deleteActive_noManifest_isIdempotentNoOp() {
+        val f = fixture()
+
+        assertThat(f.store.deleteActive()).isFalse()
+    }
 }
