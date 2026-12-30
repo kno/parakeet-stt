@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Task T12 (spec log L25): monochrome layer for Android 13+ themed
+  icons. Same silhouette as ic_launcher_foreground.xml, single-color
+  (black acts as the mask source; the system applies the theme tint).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M46,35 A8,8 0 0 1 62,35 L62,55 A8,8 0 0 1 46,55 Z M51.5,59 L56.5,59 L56.5,77 L51.5,77 Z M42,75 L66,75 A3,3 0 0 1 66,81 L42,81 A3,3 0 0 1 42,75 Z M20,50 A3,3 0 0 1 26,50 L26,64 A3,3 0 0 1 20,64 Z M29,38 A3,3 0 0 1 35,38 L35,70 A3,3 0 0 1 29,70 Z M73,38 A3,3 0 0 1 79,38 L79,70 A3,3 0 0 1 73,70 Z M82,50 A3,3 0 0 1 88,50 L88,64 A3,3 0 0 1 82,64 Z" />
+</vector>

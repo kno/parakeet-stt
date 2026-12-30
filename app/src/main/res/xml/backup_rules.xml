@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto-backup exclusion rules for Android 6–11, referenced via
+  android:fullBackupContent in AndroidManifest.xml.
+
+  Rule: EXCLUDE the Room transcription-history database (stt-history.db,
+  app-private, created by :data HistoryModule) from OS auto backup.
+  Rationale (AGENTS.md §7): recordings, transcripts, and model files stay
+  in app-private storage and must not leave the device via auto backup
+  without an explicit product-owner decision — the decision recorded here
+  is exclusion. The manifest also sets android:allowBackup="false" as the
+  baseline; this rule keeps the per-file exclusion explicit if that flag is
+  ever revisited. All other app data keeps its default backup behavior.
+-->
+<full-backup-content>
+    <exclude domain="database" path="stt-history.db" />
+</full-backup-content>

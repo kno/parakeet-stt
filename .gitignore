@@ -1,0 +1,27 @@
+# Gradle / Android build outputs
+build/
+.gradle/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+
+# Local SDK location (machine-specific)
+local.properties
+
+# Model artifacts — hard requirement (AGENTS.md §5):
+# the Parakeet model is downloaded at runtime and never bundled, vendored, or committed.
+*.onnx
+*.ort
+*.ort.data
+models/
+
+# Fetched sherpa-onnx release AAR cache — a build dependency, not a model
+# artifact. Populated and digest-verified by :data:downloadSherpaOnnxAar;
+# never committed (AGENTS.md §8: no generated artifacts in the repo).
+sherpa-local-m2/

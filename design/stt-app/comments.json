@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "8z27xlcr",
+      "file": "02-guided-flow.html",
+      "selector": "body",
+      "excerpt": "Set up Parakeet STT Three quick steps before your first transcription 1 Download model 2 Grant microphone 3 Record Downloading model Parakeet TDT 0.6B v3 · int8 · 25 European languages 63% 402 MB of 640 MB · ~80 s left Wi-Fi recommended — this is a one-time 640 MB download. It continues in the backg",
+      "comment": "la descarga del modelo es anterior a poder grabar, pero después debe estar en settings o similar",
+      "createdAt": "2026-12-29T07:16:31.632Z",
+      "status": "resolved",
+      "sentAt": "2026-12-29T07:16:31.677Z",
+      "resolvedAt": "2026-12-29T07:16:54.274Z",
+      "resolution": "Añadido botón Settings en el header y nota en la tarjeta: tras el primer arranque el modelo se gestiona desde Settings (actualizar, borrar, descargar de nuevo)."
+    },
+    {
+      "id": "5mbcy3om",
+      "file": "05-flow-recording.html",
+      "selector": "body > main",
+      "excerpt": "RECORDING — TRANSCRIBING LIVE …y el informe trimestral de ventas muestra un crecimiento del doce por ciento respecto al anterior, impulsado principalmente por el mercado español",
+      "comment": "necesita una opción para copiar el texto al portapapeles",
+      "createdAt": "2026-12-29T07:24:37.564Z",
+      "status": "resolved",
+      "sentAt": "2026-12-29T07:24:37.584Z",
+      "resolvedAt": "2026-12-29T07:27:11.667Z",
+      "resolution": "Botón Copy añadido en la cabecera de la tarjeta de transcripción en vivo (copia el texto al portapapeles), mismo lenguaje visual claro."
+    },
+    {
+      "id": "dmlsafoe",
+      "file": "05-flow-recording.html",
+      "selector": "body > ol > li:nth-of-type(1)",
+      "excerpt": "✓ Download model",
+      "comment": "toda la parte del setup no es necesaria en esta pantalla",
+      "createdAt": "2026-12-29T07:25:02.928Z",
+      "status": "resolved",
+      "sentAt": "2026-12-29T07:25:02.943Z",
+      "resolvedAt": "2026-12-29T07:27:28.912Z",
+      "resolution": "Eliminado el indicador de pasos de setup (Download model / Grant microphone / Record) de la pantalla de grabación; el indicador solo vive en el flujo de primer arranque (02)."
+    },
+    {
+      "id": "cfkwqk3n",
+      "file": "05-flow-recording.html",
+      "selector": "body",
+      "excerpt": "Recording Live transcription — Parakeet TDT runs fully on this device Settings ✓ Download model ✓ Grant microphone 3 Record RECORDING — TRANSCRIBING LIVE …y el informe trimestral de ventas muestra un crecimiento del doce por ciento respecto al anterior, impulsado principalmente por el mercado españo",
+      "comment": "debería haber una lista de transcripciones pasadas",
+      "createdAt": "2026-12-29T07:25:28.886Z",
+      "status": "resolved",
+      "sentAt": "2026-12-29T07:25:28.897Z",
+      "resolvedAt": "2026-12-29T07:27:55.024Z",
+      "resolution": "Añadida sección 'Recent transcripts' en la pantalla de grabación: lista de transcripciones pasadas (fecha/hora, vista previa truncada, idioma y duración); History abre la vista completa."
+    },
+    {
+      "id": "r4v9fcrq",
+      "file": "05-flow-recording.html",
+      "selector": "body > main > div > button",
+      "excerpt": "Copy",
+      "comment": "el icono se superpone al texto, el botón debe ser más pequeño",
+      "createdAt": "2026-12-29T07:29:14.935Z",
+      "status": "resolved",
+      "sentAt": "2026-12-29T07:29:14.963Z",
+      "resolvedAt": "2026-12-29T07:29:30.066Z",
+      "resolution": "Botón Copy rediseñado: icono SVG limpio (dos rectángulos, sin superposición) y botón más compacto (min-height 40px, padding reducido, tipografía 12px)."
+    },
+    {
+      "id": "5rar9myx",
+      "file": "05-flow-recording.html",
+      "selector": "body > section:nth-of-type(1)",
+      "excerpt": "RECENT TRANSCRIPTS Today 09:12 Reunión de producto — revisamos el roadmap del Q3 y las métricas de adopción… ES · 4:31 Yesterday Weekly sync — the release is on track, we still need sign-off from QA… EN · 12:05 Mon 22 Nota de voz — llamar al proveedor sobre el pedido de servomotores… ES · 0:48",
+      "comment": "No es el sitio adecuado cuando se está haciendo una grabación",
+      "createdAt": "2026-12-29T07:29:53.208Z",
+      "status": "resolved",
+      "sentAt": "2026-12-29T07:29:53.223Z",
+      "resolvedAt": "2026-12-29T07:30:07.511Z",
+      "resolution": "Eliminada la lista 'Recent transcripts' de la pantalla de grabación: la lista de transcripciones pasadas vive ahora en la pantalla de Historial (botón History), no durante la grabación."
+    }
+  ]
+}

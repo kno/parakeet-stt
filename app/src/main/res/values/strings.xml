@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">STT Spike</string>
+
+    <!-- Common / chrome -->
+    <string name="settings_label">Settings</string>
+    <string name="settings_a11y">Settings — model management</string>
+    <string name="back_a11y">Back</string>
+    <string name="privacy_line">Runs 100% offline after download — audio never leaves your device.</string>
+
+    <!-- Setup / first-launch screen (02-guided-flow language) -->
+    <string name="setup_title">Set up Parakeet STT</string>
+    <string name="setup_subtitle">Three quick steps before your first transcription</string>
+    <string name="step_download_model">Download model</string>
+    <string name="step_grant_microphone">Grant microphone</string>
+    <string name="step_record">Record</string>
+    <string name="model_line">Parakeet TDT 0.6B v3 · int8 · 25 European languages</string>
+    <string name="download_model">Download model</string>
+    <string name="downloading_title">Downloading model</string>
+    <string name="download_progress_a11y">Model download progress</string>
+    <string name="download_meta_format">%1$s · %2$s MB of %3$s MB</string>
+    <string name="download_eta_format">· ~%1$s left</string>
+    <string name="verifying_title">Verifying model</string>
+    <string name="verifying_detail">Checking file integrity — recording unlocks in a few seconds</string>
+    <string name="download_failed_title">Download failed</string>
+    <string name="retry_download">Retry download</string>
+    <string name="model_ready_title">Model ready</string>
+    <string name="model_ready_detail">Parakeet TDT is installed and verified. Manage it from Settings at any time.</string>
+    <string name="model_chip_format">Parakeet TDT 0.6B v3 · %1$s MB</string>
+    <string name="wifi_note_download">Wi-Fi recommended — this is a one-time %1$s MB download. It continues in the background if you leave this screen.</string>
+    <string name="wifi_note_settings">After setup, the model is managed from Settings: check for updates, delete, or download again.</string>
+    <string name="queue_grant_title">Grant microphone</string>
+    <string name="queue_grant_body">We\'ll ask once, when recording starts. Audio stays on this device.</string>
+    <string name="queue_record_title">Record</string>
+    <string name="queue_record_body">Unlocks after the model download finishes and the mic is granted.</string>
+    <string name="tag_next">Next</string>
+    <string name="tag_waiting">Waiting</string>
+    <string name="record_cta">Record</string>
+    <string name="reason_model_missing">Recording is unavailable right now: download the model first (one-time, ~%1$s MB). The download keeps running if you leave this screen.</string>
+    <string name="reason_downloading">Recording is unavailable right now: the model download must finish first. It continues in the background — you can lock the screen meanwhile.</string>
+    <string name="reason_verifying">Recording is unavailable right now: the model is being verified. This finishes in a few seconds.</string>
+    <string name="reason_failed">Recording is unavailable right now: the last download failed. Retry it above to unlock recording.</string>
+    <string name="reason_no_permission">Recording is unavailable right now: grant microphone access to start. Audio stays on this device.</string>
+    <string name="mic_rationale_title">Microphone access</string>
+    <string name="mic_rationale_body">Parakeet STT needs the microphone to capture your voice. Audio is processed entirely on this device and never uploaded.</string>
+    <string name="mic_rationale_grant">Grant access</string>
+    <string name="mic_rationale_dismiss">Not now</string>
+    <string name="mic_denied">Microphone permission denied — enable it in system settings to record.</string>
+    <string name="queued_file_banner">1 file queued — transcription starts when the model is ready</string>
+    <string name="use_file">Use a file</string>
+    <string name="use_file_note">Or transcribe an existing audio file instead of recording — it also unlocks when the model download finishes.</string>
+    <string name="use_file_a11y">Use an audio file — transcribe an existing recording (requires the model)</string>
+    <string name="download_error_network">network failure — the download is resumable</string>
+    <string name="download_error_checksum">file %1$s failed its checksum and was quarantined</string>
+    <string name="download_error_storage">not enough storage for the download</string>
+    <string name="download_error_unexpected">unexpected failure: %1$s</string>
+
+    <!-- Recording / live transcription screen (05-flow-recording language) -->
+    <string name="recording_title">Recording</string>
+    <string name="recording_subtitle">Live transcription — Parakeet TDT runs fully on this device</string>
+    <string name="live_label_recording">Recording — transcribing live</string>
+    <string name="live_label_paused">Paused — capture stopped</string>
+    <string name="live_label_finalizing">Finalizing — decoding your audio</string>
+    <string name="live_label_transcribing_file">Transcribing file — on this device</string>
+    <string name="live_label_transcript">Transcript</string>
+    <string name="live_label_failed">Recording failed</string>
+    <string name="transcript_placeholder">Start speaking — your words appear here as you talk</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="copy_a11y">Copy transcript to clipboard</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="stop_a11y">Stop recording and finalize transcript</string>
+    <string name="stop_hint">Tap to stop — the final transcript appears here</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="history">History</string>
+    <string name="new_recording">New recording</string>
+    <string name="try_again">Try again</string>
+    <string name="metrics_title">Performance</string>
+    <string name="metrics_audio">Audio %1$s</string>
+    <string name="metrics_decode">Decode %1$s</string>
+    <string name="metrics_rtf">RTF %1$s×</string>
+    <string name="metrics_rss">RSS %1$s MB</string>
+    <string name="metrics_rss_delta_format">%1$s%2$s MB</string>
+    <string name="error_capture_prefix">Microphone error: %1$s</string>
+    <string name="error_model_not_ready">The model is not ready: %1$s</string>
+    <string name="error_transcription_prefix">Transcription failed: %1$s</string>
+    <string name="error_file_prefix">This file could not be transcribed: %1$s</string>
+    <string name="error_no_finalize">The streaming session cannot be finalized</string>
+    <!-- File/share transcription progress (task T14, spec log L29) -->
+    <string name="transcribing_audio_status">Transcribing audio…</string>
+    <string name="transcribing_audio_file_format">Transcribing audio — %1$s…</string>
+    <string name="decode_elapsed_format">%1$s elapsed</string>
+    <string name="file_decode_progress_a11y_format">File transcription progress — %1$d%% complete</string>
+    <string name="file_decode_progress_indeterminate_a11y">File transcription in progress</string>
+    <string name="language_picker_title">Recognition language</string>
+    <string name="languages_more">25 languages…</string>
+
+    <!-- History screen -->
+    <string name="history_title">History</string>
+    <string name="history_subtitle">Past transcriptions — stored on this device</string>
+    <string name="history_empty">No transcripts yet</string>
+    <string name="history_empty_hint">Record or import an audio file — your transcripts will appear here.</string>
+    <string name="history_row_tag_format">%1$s · %2$s</string>
+
+    <!-- History delete, single + bulk (task T13) -->
+    <string name="history_select_action">Select</string>
+    <string name="history_selection_cancel">Cancel</string>
+    <string name="history_select_all">Select all</string>
+    <string name="history_clear_selection">Clear</string>
+    <string name="history_delete_n_format">Delete (%1$d)</string>
+    <string name="history_row_delete_a11y">Delete transcript</string>
+    <string name="history_row_select_a11y">Select transcript</string>
+    <string name="history_delete_action">Delete</string>
+    <string name="history_delete_confirm_title">Delete transcript?</string>
+    <string name="history_delete_confirm_body_format">Recorded %1$s (%2$s). This permanently deletes the transcript from this device and cannot be undone.</string>
+    <string name="history_bulk_confirm_title_one">Delete 1 transcript?</string>
+    <string name="history_bulk_confirm_title_format">Delete %1$d transcripts?</string>
+    <string name="history_bulk_confirm_body_one">The selected transcript will be permanently deleted from this device. This cannot be undone.</string>
+    <string name="history_bulk_confirm_body_format">%1$d selected transcripts will be permanently deleted from this device. This cannot be undone.</string>
+
+    <string name="transcript_detail_title">Transcript</string>
+    <string name="detail_language_format">Language: %1$s</string>
+    <string name="detail_duration_format">Duration: %1$s</string>
+    <string name="detail_recorded_format">Recorded: %1$s</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Model management</string>
+    <string name="settings_model_section">Model</string>
+    <string name="settings_model_version_format">Version %1$s</string>
+    <string name="settings_model_size_format">Size ~%1$s MB on device</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_delete_model">Delete model</string>
+    <string name="settings_wifi_note">The model downloads over whatever network you are connected to; Wi-Fi is recommended for the one-time ~%1$s MB download.</string>
+    <string name="settings_model_missing_note">No model installed — download it to enable transcription.</string>
+    <string name="settings_delete_confirm_title">Delete model?</string>
+    <string name="settings_delete_confirm_body">This removes the downloaded model (~%1$s MB). You will need to download it again to transcribe.</string>
+    <string name="settings_delete_confirm">Delete</string>
+    <string name="settings_delete_cancel">Cancel</string>
+    <string name="settings_delete_done">Model deleted — download it again to transcribe.</string>
+
+    <!-- Share target (task T7): confirmation shown when a share intent delivers an audio file -->
+    <string name="share_received">Audio file received — it will be transcribed on this device.</string>
+</resources>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      INTERNET is the ONLY permitted network use in this app (AGENTS.md §7):
+      the runtime download of the Parakeet model from the public Hugging Face
+      repository (task T3). All transcription is on-device; audio and
+      transcripts never leave the device. Do not add network permissions or
+      libraries that would route user content off-device.
+
+      RECORD_AUDIO is added by task T5 (see below): runtime microphone
+      permission, requested with rationale when recording starts (AGENTS.md
+      §6). allowBackup is false per
+      AGENTS.md §7: recordings and the downloaded model must not leave the
+      device via auto-backup without an explicit product-owner decision.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+      RECORD_AUDIO (task T5): on-device microphone capture for live
+      transcription. Requested at runtime with a clear rationale; denial
+      degrades gracefully (AGENTS.md §6). Audio is processed entirely on
+      the device and never leaves it (AGENTS.md §7).
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="true" />
+
+    <!--
+      Task T12 (spec log L25): branded adaptive icon — accent-green
+      background with an off-white microphone + waveform motif
+      (design/stt-app/02-guided-flow.html identity). Pure vector XML;
+      minSdk 26 so the anydpi-v26 adaptive icon always resolves and
+      no PNG densities are needed. roundIcon uses the same adaptive
+      icon under the launcher's round mask.
+    -->
+    <!--
+      Backup-exclusion wiring (F2 follow-up, AGENTS.md §7): the Room
+      transcription-history database (stt-history.db, app-private, created
+      by :data HistoryModule) must not ride OS auto-backup or device-to-
+      device transfer. android:allowBackup="false" below is the baseline
+      exclusion; the two rule files make the per-file exclusion explicit on
+      every OS version — fullBackupContent covers Android 6–11, and
+      dataExtractionRules covers Android 12+ (cloud backup AND D2D
+      transfer). All other app data keeps its default behavior. See
+      res/xml/backup_rules.xml and res/xml/data_extraction_rules.xml.
+    -->
+    <application
+        android:name=".SttApplication"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!--
+              Task T7 (spec log L18): offer the app as a share target for
+              audio files, so files shared from other apps transcribe through
+              the existing file-import path. Single-file scope only: SEND_MULTIPLE
+              is deliberately NOT declared (spike decision — one shared file at
+              a time). The shared Uri is read-only content decoded in place;
+              no new permissions are added (AGENTS.md §7). android:exported
+              above is already true (required by the LAUNCHER filter) and
+              remains required for this filter.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

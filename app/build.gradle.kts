@@ -1,0 +1,72 @@
+// :app — Android application module (AGENTS.md §2).
+// Hosts the entry points, wires Hilt, and depends on :data, which brings
+// :domain and :core transitively. UI never touches repositories directly.
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+android {
+    namespace = "com.stt"
+    compileSdk =
+        libs.versions.compileSdk
+            .get()
+            .toInt()
+
+    defaultConfig {
+        applicationId = "com.stt"
+        minSdk =
+            libs.versions.minSdk
+                .get()
+                .toInt()
+        targetSdk =
+            libs.versions.targetSdk
+                .get()
+                .toInt()
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    // AGENTS.md §1: inference and native libraries are tuned for ARM64;
+    // other ABIs are best-effort, so only arm64-v8a is packaged.
+    // AGP 9 new DSL: ABI filters live on variant dimensions (build types),
+    // not on the top-level android block.
+    buildTypes.configureEach {
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":data")) // transitively provides :domain and :core
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.activity.compose)
+
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+
+    // Hilt wiring scaffolding; @HiltAndroidApp lives in SttApplication.
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+
+    // Task T5: Hilt → Compose ViewModel injection (hiltViewModel() for
+    // @HiltViewModel ViewModels). Dependency folded into the version catalog
+    // (follow-up F4): see the androidxHilt version note in
+    // gradle/libs.versions.toml for the full justification and the 1.3.0 pin
+    // (1.4.0 declares minCompileSdk=37 and fails AGP 9's check vs android-36).
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
+}
