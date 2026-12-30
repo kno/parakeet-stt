@@ -26,6 +26,7 @@
     <string name="retry_download">Retry download</string>
     <string name="model_ready_title">Model ready</string>
     <string name="model_ready_detail">Parakeet TDT is installed and verified. Manage it from Settings at any time.</string>
+    <string name="model_chip_format">Parakeet TDT 0.6B v3 · %1$s MB</string>
     <string name="wifi_note_download">Wi-Fi recommended — this is a one-time %1$s MB download. It continues in the background if you leave this screen.</string>
     <string name="wifi_note_settings">After setup, the model is managed from Settings: check for updates, delete, or download again.</string>
     <string name="queue_grant_title">Grant microphone</string>

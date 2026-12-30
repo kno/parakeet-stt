@@ -22,3 +22,39 @@ fun queuedFileBannerVisible(
     pendingQueuedFile: Boolean,
     modelState: ModelDownloadState?,
 ): Boolean = pendingQueuedFile && modelState != null && modelState !is ModelDownloadState.Active
+
+/**
+ * Setup-completion decision (task T17, spec log L35): setup is complete
+ * iff the model is [ModelDownloadState.Active] AND the microphone is
+ * granted — the same condition that enables step 3 and the Record CTA.
+ * Once complete, the 3-step setup chrome (step indicator + remaining-
+ * steps queue) is no longer needed and the screen shows the compact
+ * ready state instead ([stepHeaderVisible] returns false).
+ *
+ * @param modelActive true while [ModelDownloadState.Active] is the current
+ *   model state.
+ * @param microphoneGranted true while RECORD_AUDIO is granted.
+ * @return true iff both prerequisites hold.
+ */
+fun isSetupComplete(
+    modelActive: Boolean,
+    microphoneGranted: Boolean,
+): Boolean = modelActive && microphoneGranted
+
+/**
+ * 3-step header + remaining-steps queue chrome visibility (task T17, spec
+ * log L35): the setup chrome renders iff setup is NOT complete — the exact
+ * inverse of [isSetupComplete]. The queued-file banner is deliberately
+ * independent of this decision: it keys off the model state alone
+ * ([queuedFileBannerVisible]), so a file queued while the mic is still
+ * pending resolves with the model activation, not with full completion.
+ *
+ * @param modelActive true while [ModelDownloadState.Active] is the current
+ *   model state.
+ * @param microphoneGranted true while RECORD_AUDIO is granted.
+ * @return false iff [isSetupComplete] is true.
+ */
+fun stepHeaderVisible(
+    modelActive: Boolean,
+    microphoneGranted: Boolean,
+): Boolean = !isSetupComplete(modelActive, microphoneGranted)

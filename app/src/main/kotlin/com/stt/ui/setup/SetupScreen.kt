@@ -63,6 +63,14 @@ import com.stt.ui.components.VerticalSpacer
  * resolves itself when the model activates (T7 delivers the file then), so
  * it has no dismiss control.
  *
+ * Task T17 (spec log L35): once setup is complete (model Active + mic
+ * granted — [isSetupComplete]), the 3-step header and the remaining-steps
+ * queue chrome are no longer needed and disappear ([stepHeaderVisible] is
+ * false); a compact ready state takes their place — the "Model ready"
+ * confirmation, a model info chip (version + size), the Record and "Use a
+ * file" CTAs, and the privacy reassurance line. The queued-file banner
+ * keeps its T14 behavior in both states.
+ *
  * @param pendingQueuedFile read-only flag: true while a shared audio file is
  *   waiting in the T7 pending slot (SttApp owns the slot; this parameter is
  *   a pure feed for [queuedFileBannerVisible]).
@@ -96,10 +104,11 @@ fun SetupScreen(
 
     val modelActive = state.modelState is ModelDownloadState.Active
     val modelSizeMb = Formatters.formatMebibytes(Formatters.modelTotalBytes())
+    val showSetupChrome = stepHeaderVisible(modelActive, microphoneGranted)
 
     ScreenScaffold(
         title = stringResource(R.string.setup_title),
-        subtitle = stringResource(R.string.setup_subtitle),
+        subtitle = if (showSetupChrome) stringResource(R.string.setup_subtitle) else null,
         onSettingsClick = onOpenSettings,
         settingsLabel = stringResource(R.string.settings_label),
         settingsContentDescription = stringResource(R.string.settings_a11y),
@@ -108,95 +117,164 @@ fun SetupScreen(
             QueuedFileBanner()
         }
 
-        StepIndicator(
-            steps =
-                listOf(
-                    SetupStep(
-                        label = stringResource(R.string.step_download_model),
-                        state = if (modelActive) StepState.DONE else StepState.CURRENT,
+        if (showSetupChrome) {
+            StepIndicator(
+                steps =
+                    listOf(
+                        SetupStep(
+                            label = stringResource(R.string.step_download_model),
+                            state = if (modelActive) StepState.DONE else StepState.CURRENT,
+                        ),
+                        SetupStep(
+                            label = stringResource(R.string.step_grant_microphone),
+                            state =
+                                when {
+                                    microphoneGranted -> StepState.DONE
+                                    modelActive -> StepState.CURRENT
+                                    else -> StepState.PENDING
+                                },
+                        ),
+                        SetupStep(
+                            label = stringResource(R.string.step_record),
+                            state =
+                                when {
+                                    microphoneGranted && modelActive -> StepState.CURRENT
+                                    microphoneGranted -> StepState.PENDING
+                                    else -> StepState.PENDING
+                                },
+                        ),
                     ),
-                    SetupStep(
-                        label = stringResource(R.string.step_grant_microphone),
-                        state =
-                            when {
-                                microphoneGranted -> StepState.DONE
-                                modelActive -> StepState.CURRENT
-                                else -> StepState.PENDING
-                            },
-                    ),
-                    SetupStep(
-                        label = stringResource(R.string.step_record),
-                        state =
-                            when {
-                                microphoneGranted && modelActive -> StepState.CURRENT
-                                microphoneGranted -> StepState.PENDING
-                                else -> StepState.PENDING
-                            },
-                    ),
-                ),
+            )
+
+            DownloadCard(state, modelSizeMb, onStartDownload = viewModel::startDownload)
+
+            if (!modelActive) {
+                QueueRow(
+                    badgeNumber = 2,
+                    title = stringResource(R.string.queue_grant_title),
+                    body = stringResource(R.string.queue_grant_body),
+                    tag = stringResource(R.string.tag_next),
+                    tagAccent = true,
+                )
+            }
+            if (!microphoneGranted || !modelActive) {
+                QueueRow(
+                    badgeNumber = 3,
+                    title = stringResource(R.string.queue_record_title),
+                    body = stringResource(R.string.queue_record_body),
+                    tag = stringResource(R.string.tag_waiting),
+                    tagAccent = false,
+                )
+            }
+
+            RecordButton(
+                label = stringResource(R.string.record_cta),
+                enabled = modelActive,
+                onClick = {
+                    if (microphoneGranted) {
+                        onNavigateToRecording()
+                    } else {
+                        viewModel.showMicrophoneRationale()
+                    }
+                },
+            )
+            Text(recordReason(state, microphoneGranted, modelSizeMb), style = SttType.Reason)
+
+            if (state.microphoneRationaleVisible) {
+                MicrophoneRationaleCard(
+                    onGrant = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                    onDismiss = viewModel::dismissMicrophoneRationale,
+                )
+            }
+            if (state.microphoneDenied) {
+                Text(stringResource(R.string.mic_denied), style = SttType.Reason, color = SttColors.Recording)
+            }
+
+            SecondaryButton(
+                label = stringResource(R.string.use_file),
+                onClick = { filePickerLauncher.launch(arrayOf("audio/*")) },
+                accentSoft = true,
+                contentDescription = stringResource(R.string.use_file_a11y),
+                enabled = modelActive,
+            )
+            NoteRow(stringResource(R.string.use_file_note))
+
+            PrivacyReassuranceLine()
+        } else {
+            // Task T17 (spec log L35): setup complete — the 3-step chrome is
+            // gone; compact ready state instead. Navigation is unchanged:
+            // the mic is granted by definition of completion, so the Record
+            // CTA goes straight to the recording screen.
+            SetupReadyCard(modelSizeMb)
+
+            RecordButton(
+                label = stringResource(R.string.record_cta),
+                enabled = modelActive,
+                onClick = onNavigateToRecording,
+            )
+
+            SecondaryButton(
+                label = stringResource(R.string.use_file),
+                onClick = { filePickerLauncher.launch(arrayOf("audio/*")) },
+                accentSoft = true,
+                contentDescription = stringResource(R.string.use_file_a11y),
+                enabled = modelActive,
+            )
+
+            PrivacyReassuranceLine()
+        }
+    }
+}
+
+/**
+ * Compact ready state (task T17, spec log L35): replaces the 3-step chrome
+ * once setup is complete — the "Model ready" confirmation (existing
+ * `model_ready_title`/`model_ready_detail` strings) plus a [ModelInfoChip]
+ * with the pinned model version and total size, in the light guided-flow
+ * card language.
+ */
+@Composable
+private fun SetupReadyCard(modelSizeMb: String) {
+    SttCard {
+        Text(stringResource(R.string.model_ready_title), style = SttType.CardTitle, color = SttColors.Text)
+        VerticalSpacer(height = 3.dp)
+        Text(stringResource(R.string.model_ready_detail), style = SttType.ScreenSubtitle, color = SttColors.TextDim)
+        VerticalSpacer(height = 10.dp)
+        ModelInfoChip(modelSizeMb)
+    }
+}
+
+/**
+ * Model info chip: pinned model version + total download size, in the
+ * accent-soft pill language of the guided flow (same tokens as
+ * [QueuedFileBanner]).
+ */
+@Composable
+private fun ModelInfoChip(modelSizeMb: String) {
+    Surface(
+        shape = SttShape.Pill,
+        color = SttColors.AccentSoft,
+        border = BorderStroke(1.dp, SttColors.Accent),
+    ) {
+        Text(
+            stringResource(R.string.model_chip_format, modelSizeMb),
+            style = SttType.Chip,
+            color = SttColors.Accent,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
+    }
+}
 
-        DownloadCard(state, modelSizeMb, onStartDownload = viewModel::startDownload)
-
-        if (!modelActive) {
-            QueueRow(
-                badgeNumber = 2,
-                title = stringResource(R.string.queue_grant_title),
-                body = stringResource(R.string.queue_grant_body),
-                tag = stringResource(R.string.tag_next),
-                tagAccent = true,
-            )
-        }
-        if (!microphoneGranted || !modelActive) {
-            QueueRow(
-                badgeNumber = 3,
-                title = stringResource(R.string.queue_record_title),
-                body = stringResource(R.string.queue_record_body),
-                tag = stringResource(R.string.tag_waiting),
-                tagAccent = false,
-            )
-        }
-
-        RecordButton(
-            label = stringResource(R.string.record_cta),
-            enabled = modelActive,
-            onClick = {
-                if (microphoneGranted) {
-                    onNavigateToRecording()
-                } else {
-                    viewModel.showMicrophoneRationale()
-                }
-            },
+/** The offline privacy reassurance row (`.privacy`): check badge + line. */
+@Composable
+private fun PrivacyReassuranceLine() {
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CheckBadge(Modifier.padding(top = 1.dp))
+        Text(
+            stringResource(R.string.privacy_line),
+            style = SttType.Privacy,
+            modifier = Modifier.weight(1f),
         )
-        Text(recordReason(state, microphoneGranted, modelSizeMb), style = SttType.Reason)
-
-        if (state.microphoneRationaleVisible) {
-            MicrophoneRationaleCard(
-                onGrant = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                onDismiss = viewModel::dismissMicrophoneRationale,
-            )
-        }
-        if (state.microphoneDenied) {
-            Text(stringResource(R.string.mic_denied), style = SttType.Reason, color = SttColors.Recording)
-        }
-
-        SecondaryButton(
-            label = stringResource(R.string.use_file),
-            onClick = { filePickerLauncher.launch(arrayOf("audio/*")) },
-            accentSoft = true,
-            contentDescription = stringResource(R.string.use_file_a11y),
-            enabled = modelActive,
-        )
-        NoteRow(stringResource(R.string.use_file_note))
-
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CheckBadge(Modifier.padding(top = 1.dp))
-            Text(
-                stringResource(R.string.privacy_line),
-                style = SttType.Privacy,
-                modifier = Modifier.weight(1f),
-            )
-        }
     }
 }
 
