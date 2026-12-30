@@ -2,7 +2,8 @@ package com.stt.domain
 
 /**
  * Test fake for [TranscriptionHistoryRepository]: in-memory records keyed by
- * session id, preserving the port's minimal contract (list, save, delete).
+ * session id, preserving the port's minimal contract (list, save, delete,
+ * bulk delete).
  */
 class FakeTranscriptionHistoryRepository : TranscriptionHistoryRepository {
     private val records = LinkedHashMap<String, TranscriptionRecord>()
@@ -15,5 +16,10 @@ class FakeTranscriptionHistoryRepository : TranscriptionHistoryRepository {
 
     override suspend fun deleteById(sessionId: String) {
         records.remove(sessionId)
+    }
+
+    override suspend fun deleteAll(sessionIds: List<String>) {
+        // Mirrors the port contract: unknown ids are ignored, empty list no-ops.
+        records.keys.removeAll(sessionIds.toSet())
     }
 }

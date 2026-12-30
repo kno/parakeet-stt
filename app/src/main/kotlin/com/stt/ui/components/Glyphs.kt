@@ -144,6 +144,36 @@ fun StopSquareGlyph(modifier: Modifier = Modifier) {
     Box(modifier.size(18.dp).background(SttColors.AccentInk, RoundedCornerShape(4.dp)))
 }
 
+/**
+ * The delete glyph (task T13): a stroke-drawn trash can — lid line, handle,
+ * tapered body with two ribs — matching the other artboard glyphs' drawn
+ * primitive style. Tinted with the destructive rec token by callers.
+ */
+@Composable
+fun TrashGlyph(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 16.dp,
+) {
+    Canvas(modifier.size(size)) {
+        val strokeWidth = 1.5.dp.toPx()
+        val scale = this.size.width / 18f
+        // Lid: horizontal line across the top.
+        drawLine(tint, Offset(2.5f * scale, 5f * scale), Offset(15.5f * scale, 5f * scale), strokeWidth, cap = StrokeCap.Round)
+        // Handle: trapezoid above the lid.
+        drawLine(tint, Offset(7f * scale, 5f * scale), Offset(7.9f * scale, 2.4f * scale), strokeWidth, cap = StrokeCap.Round)
+        drawLine(tint, Offset(11f * scale, 5f * scale), Offset(10.1f * scale, 2.4f * scale), strokeWidth, cap = StrokeCap.Round)
+        drawLine(tint, Offset(7.9f * scale, 2.4f * scale), Offset(10.1f * scale, 2.4f * scale), strokeWidth, cap = StrokeCap.Round)
+        // Body: two tapered sides joined by a bottom line.
+        drawLine(tint, Offset(4.5f * scale, 5f * scale), Offset(5.4f * scale, 15.6f * scale), strokeWidth, cap = StrokeCap.Round)
+        drawLine(tint, Offset(13.5f * scale, 5f * scale), Offset(12.6f * scale, 15.6f * scale), strokeWidth, cap = StrokeCap.Round)
+        drawLine(tint, Offset(5.4f * scale, 15.6f * scale), Offset(12.6f * scale, 15.6f * scale), strokeWidth, cap = StrokeCap.Round)
+        // Ribs: two vertical strokes inside the body.
+        drawLine(tint, Offset(7.8f * scale, 7.6f * scale), Offset(8.1f * scale, 13f * scale), strokeWidth, cap = StrokeCap.Round)
+        drawLine(tint, Offset(10.2f * scale, 7.6f * scale), Offset(9.9f * scale, 13f * scale), strokeWidth, cap = StrokeCap.Round)
+    }
+}
+
 /** The record button's mic dot (`.record .mic`). */
 @Composable
 fun MicDotGlyph(

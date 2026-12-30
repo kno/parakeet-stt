@@ -91,8 +91,26 @@
     <!-- History screen -->
     <string name="history_title">History</string>
     <string name="history_subtitle">Past transcriptions — stored on this device</string>
-    <string name="history_empty">No transcriptions yet — record your first session.</string>
+    <string name="history_empty">No transcripts yet</string>
+    <string name="history_empty_hint">Record or import an audio file — your transcripts will appear here.</string>
     <string name="history_row_tag_format">%1$s · %2$s</string>
+
+    <!-- History delete, single + bulk (task T13) -->
+    <string name="history_select_action">Select</string>
+    <string name="history_selection_cancel">Cancel</string>
+    <string name="history_select_all">Select all</string>
+    <string name="history_clear_selection">Clear</string>
+    <string name="history_delete_n_format">Delete (%1$d)</string>
+    <string name="history_row_delete_a11y">Delete transcript</string>
+    <string name="history_row_select_a11y">Select transcript</string>
+    <string name="history_delete_action">Delete</string>
+    <string name="history_delete_confirm_title">Delete transcript?</string>
+    <string name="history_delete_confirm_body_format">Recorded %1$s (%2$s). This permanently deletes the transcript from this device and cannot be undone.</string>
+    <string name="history_bulk_confirm_title_one">Delete 1 transcript?</string>
+    <string name="history_bulk_confirm_title_format">Delete %1$d transcripts?</string>
+    <string name="history_bulk_confirm_body_one">The selected transcript will be permanently deleted from this device. This cannot be undone.</string>
+    <string name="history_bulk_confirm_body_format">%1$d selected transcripts will be permanently deleted from this device. This cannot be undone.</string>
+
     <string name="transcript_detail_title">Transcript</string>
     <string name="detail_language_format">Language: %1$s</string>
     <string name="detail_duration_format">Duration: %1$s</string>

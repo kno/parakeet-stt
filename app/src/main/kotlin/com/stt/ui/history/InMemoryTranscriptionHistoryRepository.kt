@@ -52,4 +52,13 @@ class InMemoryTranscriptionHistoryRepository : TranscriptionHistoryRepository {
             _entries.value = items
         }
     }
+
+    override suspend fun deleteAll(sessionIds: List<String>) {
+        // Mirrors the port contract: unknown ids are ignored, empty list no-ops.
+        val doomed = sessionIds.toSet()
+        synchronized(lock) {
+            items = items.filterNot { it.record.session.id in doomed }
+            _entries.value = items
+        }
+    }
 }

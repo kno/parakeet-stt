@@ -1,5 +1,7 @@
 package com.stt.ui.history
 
+import com.stt.domain.DeleteTranscriptionUseCase
+import com.stt.domain.DeleteTranscriptionsUseCase
 import com.stt.domain.TranscriptionHistoryRepository
 import dagger.Module
 import dagger.Provides
@@ -26,4 +28,17 @@ object HistoryModule {
     @Singleton
     fun provideTranscriptionHistoryRepository(repository: InMemoryTranscriptionHistoryRepository): TranscriptionHistoryRepository =
         repository
+
+    // Task T13: the history delete use cases are provided here rather than
+    // in `di/UseCaseModule` because that module sits outside this task's
+    // edit surface; both are history-specific use cases over the same port.
+    @Provides
+    @Singleton
+    fun provideDeleteTranscriptionUseCase(repository: TranscriptionHistoryRepository): DeleteTranscriptionUseCase =
+        DeleteTranscriptionUseCase(repository)
+
+    @Provides
+    @Singleton
+    fun provideDeleteTranscriptionsUseCase(repository: TranscriptionHistoryRepository): DeleteTranscriptionsUseCase =
+        DeleteTranscriptionsUseCase(repository)
 }
