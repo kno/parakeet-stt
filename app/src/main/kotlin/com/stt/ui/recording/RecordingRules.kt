@@ -37,3 +37,21 @@ sealed interface PendingFileEntry {
  */
 fun pendingFileEntry(pendingFileUri: String?): PendingFileEntry =
     if (pendingFileUri.isNullOrBlank()) PendingFileEntry.None else PendingFileEntry.Deliver(pendingFileUri)
+
+/**
+ * File-transcription progress visibility contract (task T14, spec log L29):
+ * the decode-progress block (status line + bar/spinner + elapsed time) is
+ * shown ONLY while an imported/shared file is being decoded. Every other
+ * phase hides it — in particular FINALIZING keeps its own dedicated state
+ * (the "Finalizing — decoding your audio" label + the visible timer, T8).
+ */
+fun isFileTranscribeProgressVisible(phase: RecordingPhase): Boolean = phase == RecordingPhase.TRANSCRIBING_FILE
+
+/**
+ * Maps the decoder's throttled progress signal onto UI state (task T14):
+ * the data layer reports [com.stt.data.audio.FileAudioDecoder.UNKNOWN_PROGRESS_FRACTION]
+ * (-1f) when the source total is unknown; the UI renders a null progress as
+ * the indeterminate spinner. Known fractions pass through unchanged (the
+ * decoder already clamps them to 0..1).
+ */
+fun decodeProgressOrNull(reportedFraction: Float): Float? = if (reportedFraction >= 0f) reportedFraction else null

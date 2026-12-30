@@ -3,11 +3,13 @@ package com.stt.ui.recording
 import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stt.data.audio.AudioCaptureConfig
 import com.stt.data.audio.FileAudioDecodeError
+import com.stt.data.audio.FileAudioDecodeProgress
 import com.stt.data.audio.FileAudioDecodeResult
 import com.stt.data.audio.FileAudioDecoder
 import com.stt.data.audio.MicRecorder
@@ -46,6 +48,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -84,6 +87,12 @@ enum class RecordingSource {
  * Recording screen UI state. [partialText] streams during capture;
  * [finalTranscript] + [metrics] appear after finalization; [errorDetail] is
  * a diagnostic (never control flow — AGENTS.md §3).
+ *
+ * Task T14 (spec log L29) adds the file-transcription activity fields,
+ * meaningful only while [phase] is [RecordingPhase.TRANSCRIBING_FILE]:
+ * [decodeProgress] (determinate fraction or null = indeterminate),
+ * [decodeElapsedMillis] (ticking elapsed decode time), and [fileLabel]
+ * (best-effort display name for the status line).
  */
 data class RecordingUiState(
     val phase: RecordingPhase = RecordingPhase.IDLE,
@@ -93,6 +102,9 @@ data class RecordingUiState(
     val finalTranscript: Transcript? = null,
     val metrics: TranscriptionMetrics? = null,
     val errorDetail: String? = null,
+    val decodeProgress: Float? = null,
+    val decodeElapsedMillis: Long = 0L,
+    val fileLabel: String? = null,
 ) {
     val isSessionActive: Boolean
         get() = phase == RecordingPhase.RECORDING || phase == RecordingPhase.PAUSED || phase == RecordingPhase.FINALIZING
@@ -115,6 +127,10 @@ data class RecordingUiState(
  *   binding (no Room implementation exists yet); the session id carries a
  *   `file-`/`mic-` prefix as the source convention because the domain
  *   [RecordingSession] has no source field and `:domain` is frozen.
+ * - Task T14 (spec log L29): the file-batch path now surfaces deterministic
+ *   decode progress (throttled by the data layer), a ticking elapsed-time
+ *   counter, and a best-effort file label, so a shared/picked file no longer
+ *   looks frozen while it decodes.
  */
 @HiltViewModel
 class RecordingViewModel
@@ -143,6 +159,11 @@ class RecordingViewModel
         private val timer = SessionTimer(SystemClock::elapsedRealtime)
         private var finalizeStartElapsedMillis = 0L
         private var residentKbBeforeDecode = 0L
+
+        // T14: elapsed-time arithmetic for the file-decode ticker (separate
+        // from the recording timer so the two never share state).
+        private val decodeTimer = SessionTimer(SystemClock::elapsedRealtime)
+        private var decodeTickerJob: Job? = null
 
         /** Starts a live recording session (gated by [EnsureModelReadyUseCase]). */
         fun startRecording() {
@@ -242,6 +263,9 @@ class RecordingViewModel
                         finalTranscript = null,
                         metrics = null,
                         partialText = "",
+                        decodeProgress = null,
+                        decodeElapsedMillis = 0L,
+                        fileLabel = null,
                     )
                 }
                 transcribeFile(uri)
@@ -264,6 +288,7 @@ class RecordingViewModel
             super.onCleared()
             micRecorder.stop()
             tickerJob?.cancel()
+            decodeTickerJob?.cancel()
             eventsJob?.cancel()
             // Fire-and-forget session cancellation on a dedicated scope: the
             // ViewModel's scope is already cancelled here, and an uncancelled
@@ -314,7 +339,22 @@ class RecordingViewModel
         }
 
         private suspend fun transcribeFile(uri: Uri) {
-            when (val decoded = fileAudioDecoder.decode(context, uri, ioDispatcher)) {
+            // T14: best-effort file label for the status line (null when the
+            // provider does not expose a display name — the plain status line
+            // stands alone).
+            val label = withContext(ioDispatcher) { queryFileDisplayName(uri) }
+            _state.update { it.copy(fileLabel = label) }
+            decodeTimer.startNewSession()
+            launchDecodeTickerLoop()
+            when (
+                val decoded =
+                    fileAudioDecoder.decode(
+                        context,
+                        uri,
+                        ioDispatcher,
+                        progress = FileAudioDecodeProgress(::onDecodeProgress),
+                    )
+            ) {
                 is FileAudioDecodeResult.Failure -> {
                     fail(stringResourcelessFileError(decoded.error))
                 }
@@ -341,6 +381,55 @@ class RecordingViewModel
                 }
             }
         }
+
+        /**
+         * Maps the decoder's throttled progress signal onto UI state (T14).
+         * Called from the IO dispatcher thread; [MutableStateFlow.update] is
+         * thread-safe, and the data layer already throttles emissions to
+         * ≥100 ms so the main thread sees bounded churn.
+         */
+        private fun onDecodeProgress(fraction: Float) {
+            _state.update { it.copy(decodeProgress = decodeProgressOrNull(fraction)) }
+        }
+
+        /**
+         * Ticks the file-decode elapsed time while TRANSCRIBING_FILE (T14): a
+         * visibly moving counter keeps a long (or stalled) decode reading as
+         * alive, the same "working" signal the mic path gets from its timer.
+         */
+        private fun launchDecodeTickerLoop() {
+            decodeTickerJob?.cancel()
+            decodeTickerJob =
+                viewModelScope.launch {
+                    while (currentCoroutineContext().isActive) {
+                        _state.update { it.copy(decodeElapsedMillis = decodeTimer.elapsedMillis()) }
+                        delay(TICK_INTERVAL_MILLIS)
+                    }
+                }
+        }
+
+        /**
+         * Best-effort display name for [uri] via [OpenableColumns.DISPLAY_NAME]
+         * (T14 status line). Returns null when the provider does not expose it
+         * or the query fails — the UI then falls back to the plain status
+         * line; a label is cosmetic and never controls flow.
+         */
+        private fun queryFileDisplayName(uri: Uri): String? =
+            try {
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (cursor.moveToFirst() && nameIndex >= 0) cursor.getString(nameIndex) else null
+                }
+            } catch (security: SecurityException) {
+                Log.w(TAG, "display name query denied for $uri", security)
+                null
+            } catch (invalid: IllegalArgumentException) {
+                Log.w(TAG, "display name query rejected URI $uri", invalid)
+                null
+            } catch (state: IllegalStateException) {
+                Log.w(TAG, "display name query failed for $uri", state)
+                null
+            }
 
         private suspend fun onStreamingEvent(event: StreamingEvent) {
             when (event) {
@@ -389,7 +478,16 @@ class RecordingViewModel
                     "rtf=${realTimeFactor ?: "n/a"} rssDeltaKb=${metrics.residentMemoryDeltaKb}",
             )
             persistRecord(transcript, audioDurationMillis, source)
-            _state.update { it.copy(phase = RecordingPhase.DONE, finalTranscript = transcript, metrics = metrics) }
+            _state.update {
+                it.copy(
+                    phase = RecordingPhase.DONE,
+                    finalTranscript = transcript,
+                    metrics = metrics,
+                    decodeProgress = null,
+                    decodeElapsedMillis = 0L,
+                    fileLabel = null,
+                )
+            }
             releaseSessionResources()
         }
 
@@ -433,6 +531,8 @@ class RecordingViewModel
             micRecorder.stop()
             tickerJob?.cancel()
             tickerJob = null
+            decodeTickerJob?.cancel()
+            decodeTickerJob = null
         }
 
         /** Starts the ticker for a NEW session, from zero (T8 defect 2). */

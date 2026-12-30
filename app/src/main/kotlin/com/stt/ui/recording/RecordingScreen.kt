@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,6 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.stt.R
@@ -33,6 +40,7 @@ import com.stt.ui.SttColors
 import com.stt.ui.SttType
 import com.stt.ui.components.CaretGlyph
 import com.stt.ui.components.CopyTextButton
+import com.stt.ui.components.DownloadProgressRow
 import com.stt.ui.components.LanguageChip
 import com.stt.ui.components.RecordButton
 import com.stt.ui.components.RecordingDot
@@ -63,6 +71,12 @@ import com.stt.ui.components.VerticalSpacer
  * [CopyTextButton] component — platform clipboard write + feedback state
  * machine — which the history transcript detail overlay reuses; this
  * screen's behavior is unchanged.
+ *
+ * Task T14 (spec log L29): the TRANSCRIBING_FILE dead zone (no indicator,
+ * hidden timer, placeholder text) is replaced by an active state inside the
+ * transcript card — status line + file label, determinate/indeterminate
+ * progress ([FileTranscribeProgress]), and a ticking elapsed counter — and
+ * the card header no longer claims "Recording" while a file decodes.
  */
 @Composable
 fun RecordingScreen(
@@ -140,10 +154,6 @@ fun RecordingScreen(
             onSelect = viewModel::onLanguageSelected,
             onOpenPicker = { showLanguagePicker = true },
         )
-
-        if (state.phase == RecordingPhase.TRANSCRIBING_FILE) {
-            Text(stringResource(R.string.file_transcribing), style = SttType.Meta, color = SttColors.Text)
-        }
 
         state.metrics?.let { MetricsCard(it) }
 
@@ -234,6 +244,12 @@ fun RecordingScreen(
 private fun TranscriptBody(state: RecordingUiState) {
     val finalTranscript = state.finalTranscript
     when {
+        // T14 (spec log L29): while a shared/picked file decodes, the card
+        // shows the active progress state instead of the idle placeholder.
+        isFileTranscribeProgressVisible(state.phase) -> {
+            FileTranscribeProgress(state)
+        }
+
         finalTranscript != null && finalTranscript.text.isNotEmpty() -> {
             Text(finalTranscript.text, style = SttType.Transcript, color = SttColors.Text)
         }
@@ -264,11 +280,72 @@ private fun liveLabel(phase: RecordingPhase): String =
         when (phase) {
             RecordingPhase.PAUSED -> R.string.live_label_paused
             RecordingPhase.FINALIZING -> R.string.live_label_finalizing
+            RecordingPhase.TRANSCRIBING_FILE -> R.string.live_label_transcribing_file
             RecordingPhase.DONE -> R.string.live_label_transcript
             RecordingPhase.ERROR -> R.string.live_label_failed
             else -> R.string.live_label_recording
         },
     )
+
+/**
+ * Active file-transcription state inside the transcript card (task T14,
+ * spec log L29 — shared/file audio previously showed no activity, so a long
+ * file looked frozen): a status line (+ the file's display name when the
+ * provider exposes one), a determinate bar when the decoder knows the total
+ * sample count, an indeterminate spinner otherwise, and a ticking
+ * elapsed-time line so even a stalled decode reads as alive. Polite live
+ * region + progress-bar semantics for accessibility; light guided-flow
+ * tokens throughout (L12).
+ */
+@Composable
+private fun FileTranscribeProgress(state: RecordingUiState) {
+    val progress = state.decodeProgress
+    val percent = progress?.let { (it * PERCENT_BASE).toInt().coerceIn(0, PERCENT_BASE) }
+    val statusText =
+        state.fileLabel?.let { label ->
+            stringResource(R.string.transcribing_audio_file_format, label)
+        } ?: stringResource(R.string.transcribing_audio_status)
+    val elapsedText = stringResource(R.string.decode_elapsed_format, Formatters.formatTimer(state.decodeElapsedMillis))
+    val progressDescription =
+        if (percent != null) {
+            stringResource(R.string.file_decode_progress_a11y_format, percent)
+        } else {
+            stringResource(R.string.file_decode_progress_indeterminate_a11y)
+        }
+
+    Column(
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (percent == null) {
+                CircularProgressIndicator(
+                    modifier =
+                        Modifier
+                            .size(PROGRESS_SPINNER_SIZE)
+                            .semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate },
+                    color = SttColors.Accent,
+                    strokeWidth = PROGRESS_SPINNER_STROKE_WIDTH,
+                )
+            }
+            Text(statusText, style = SttType.Meta, color = SttColors.Text)
+        }
+        if (percent != null) {
+            DownloadProgressRow(
+                percent = percent,
+                progressDescription = progressDescription,
+                modifier =
+                    Modifier.semantics {
+                        progressBarRangeInfo = ProgressBarRangeInfo(percent / PERCENT_BASE.toFloat(), 0f..1f)
+                    },
+            )
+        }
+        Text(elapsedText, style = SttType.Meta, color = SttColors.TextDim)
+    }
+}
 
 @Composable
 private fun MetricsCard(metrics: TranscriptionMetrics) {
@@ -378,3 +455,10 @@ private fun LanguagePickerDialog(
         },
     )
 }
+
+/** Percent base for the file-decode determinate bar (task T14). */
+private const val PERCENT_BASE = 100
+
+/** Indeterminate spinner geometry for the file-decode block (task T14). */
+private val PROGRESS_SPINNER_SIZE = 24.dp
+private val PROGRESS_SPINNER_STROKE_WIDTH = 2.5.dp

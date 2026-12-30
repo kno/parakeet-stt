@@ -102,6 +102,9 @@ fun SttApp(sharedAudioUri: String? = null) {
                 SetupScreen(
                     onOpenSettings = { openOverlay(SttScreen.SETTINGS) },
                     onNavigateToRecording = { screen = SttScreen.RECORDING },
+                    // T14 (spec log L29): read-only feed of the T7 pending
+                    // share slot for the setup-screen queued-file banner.
+                    pendingQueuedFile = pendingSharedFileUri != null,
                     onFilePicked = { uriString ->
                         pendingFileUri = uriString
                         screen = SttScreen.RECORDING

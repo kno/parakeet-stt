@@ -4,12 +4,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -30,6 +35,7 @@ import com.stt.domain.ModelDownloadError
 import com.stt.domain.ModelDownloadState
 import com.stt.ui.Formatters
 import com.stt.ui.SttColors
+import com.stt.ui.SttShape
 import com.stt.ui.SttType
 import com.stt.ui.components.CheckBadge
 import com.stt.ui.components.DownloadProgressRow
@@ -51,11 +57,21 @@ import com.stt.ui.components.VerticalSpacer
  * remaining-steps queue, gated Record action with an explicit reason, and
  * the privacy reassurance line. The global Settings button lives in the
  * header (user decision L10).
+ *
+ * Task T14 (spec log L29): while a shared audio file is queued and the model
+ * is not Active, [QueuedFileBanner] announces it persistently; the banner
+ * resolves itself when the model activates (T7 delivers the file then), so
+ * it has no dismiss control.
+ *
+ * @param pendingQueuedFile read-only flag: true while a shared audio file is
+ *   waiting in the T7 pending slot (SttApp owns the slot; this parameter is
+ *   a pure feed for [queuedFileBannerVisible]).
  */
 @Composable
 fun SetupScreen(
     onOpenSettings: () -> Unit,
     onNavigateToRecording: () -> Unit,
+    pendingQueuedFile: Boolean,
     onFilePicked: (String) -> Unit,
     viewModel: SetupViewModel = hiltViewModel(),
 ) {
@@ -88,6 +104,10 @@ fun SetupScreen(
         settingsLabel = stringResource(R.string.settings_label),
         settingsContentDescription = stringResource(R.string.settings_a11y),
     ) {
+        if (queuedFileBannerVisible(pendingQueuedFile, state.modelState)) {
+            QueuedFileBanner()
+        }
+
         StepIndicator(
             steps =
                 listOf(
@@ -177,6 +197,33 @@ fun SetupScreen(
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+/**
+ * Persistent queued-file banner (task T14, spec log L29): a shared audio
+ * file is waiting while the model is not yet Active. Accent-soft surface in
+ * the guided-flow language, with no dismiss control — it resolves itself:
+ * once the model activates, T7's routing delivers the file to the recording
+ * screen and the pending slot clears ([queuedFileBannerVisible]).
+ */
+@Composable
+private fun QueuedFileBanner() {
+    Surface(
+        shape = SttShape.CardTight,
+        color = SttColors.AccentSoft,
+        border = BorderStroke(1.dp, SttColors.Accent),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(
+            stringResource(R.string.queued_file_banner),
+            style = SttType.Button,
+            color = SttColors.Accent,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+        )
     }
 }
 

@@ -45,6 +45,7 @@
     <string name="mic_rationale_grant">Grant access</string>
     <string name="mic_rationale_dismiss">Not now</string>
     <string name="mic_denied">Microphone permission denied — enable it in system settings to record.</string>
+    <string name="queued_file_banner">1 file queued — transcription starts when the model is ready</string>
     <string name="use_file">Use a file</string>
     <string name="use_file_note">Or transcribe an existing audio file instead of recording — it also unlocks when the model download finishes.</string>
     <string name="use_file_a11y">Use an audio file — transcribe an existing recording (requires the model)</string>
@@ -59,6 +60,7 @@
     <string name="live_label_recording">Recording — transcribing live</string>
     <string name="live_label_paused">Paused — capture stopped</string>
     <string name="live_label_finalizing">Finalizing — decoding your audio</string>
+    <string name="live_label_transcribing_file">Transcribing file — on this device</string>
     <string name="live_label_transcript">Transcript</string>
     <string name="live_label_failed">Recording failed</string>
     <string name="transcript_placeholder">Start speaking — your words appear here as you talk</string>
@@ -84,7 +86,12 @@
     <string name="error_transcription_prefix">Transcription failed: %1$s</string>
     <string name="error_file_prefix">This file could not be transcribed: %1$s</string>
     <string name="error_no_finalize">The streaming session cannot be finalized</string>
-    <string name="file_transcribing">Transcribing file — decoding on this device…</string>
+    <!-- File/share transcription progress (task T14, spec log L29) -->
+    <string name="transcribing_audio_status">Transcribing audio…</string>
+    <string name="transcribing_audio_file_format">Transcribing audio — %1$s…</string>
+    <string name="decode_elapsed_format">%1$s elapsed</string>
+    <string name="file_decode_progress_a11y_format">File transcription progress — %1$d%% complete</string>
+    <string name="file_decode_progress_indeterminate_a11y">File transcription in progress</string>
     <string name="language_picker_title">Recognition language</string>
     <string name="languages_more">25 languages…</string>
 
